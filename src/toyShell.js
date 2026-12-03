@@ -17,10 +17,12 @@
 import { el } from './util.js';
 import { topbar } from './ui.js';
 import { stopSpeech } from './audio.js';
+import { logSession } from './state.js';
 
 export function startToy({ toy, age, mount, onExit }) {
   let alive = true;
   let cleanups = [];
+  const startedAt = Date.now();
 
   const bar = topbar({ title: toy.title, onBack: () => exit() });
   // A slot in the top bar's otherwise-empty right side that a toy can put its
@@ -33,6 +35,10 @@ export function startToy({ toy, age, mount, onExit }) {
   function teardown() {
     if (!alive) return;
     alive = false;
+    // Free play has no rounds, so only time is recorded — and only a
+    // visit long enough to have been play rather than a stray tap.
+    const ms = Date.now() - startedAt;
+    if (ms > 5000) logSession({ kind: 'toy', id: toy.id, ms });
     cleanups.forEach((fn) => { try { fn(); } catch { /* ignore */ } });
     cleanups = [];
     stopSpeech();

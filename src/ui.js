@@ -4,9 +4,11 @@
 import { el, range, pick } from './util.js';
 import { glyph, renderSprite, ANIMALS, PALETTE } from './art.js';
 import { sfx, stopSpeech, cheer } from './audio.js';
-import { PRAISE } from './cheers.js';
+import { PRAISE, STICKER_CHEER, BREAK_CHEER } from './cheers.js';
+import { STICKERS } from './stickers.js';
 import { getSettings, setSetting, resetProgress, isGameEnabled, setGameEnabled,
-         isToyEnabled, setToyEnabled } from './state.js';
+         isToyEnabled, setToyEnabled, getPlayers, currentPlayer, removePlayer } from './state.js';
+import { progressSheet } from './progressPage.js';
 import { offlineStatus } from './offline.js';
 import { APP_VERSION } from './cache-manifest.js';
 import { dismissOverlay } from './motion.js';
@@ -81,11 +83,14 @@ export function confetti(count = 70) {
  * Both buttons are big and far apart so a celebratory flailing hand doesn't
  * pick one at random.
  */
-export function celebrate({ starsWon, onAgain, onHome }) {
-  const praise = pick(PRAISE);
+export function celebrate({ starsWon, sticker = null, onAgain, onHome }) {
+  // A session that earned a sticker shows the sticker as the hero, instead
+  // of a random animal, and says so.
+  const won = sticker != null ? STICKERS[sticker % STICKERS.length] : null;
+  const praise = won ? 'New sticker!' : pick(PRAISE);
   sfx('celebrate');
   confetti();
-  setTimeout(() => cheer(praise), 450);   // after the fanfare's first notes
+  setTimeout(() => cheer(won ? STICKER_CHEER : praise), 450);   // after the fanfare's first notes
 
   const wonStars = el('div', { class: 'won-stars' });
   range(starsWon).forEach((i) => {
@@ -98,8 +103,9 @@ export function celebrate({ starsWon, onAgain, onHome }) {
 
   const overlay = el('div', { class: 'overlay celebration' },
     el('div', {
-      class: 'hero-char float',
-      html: renderSprite(pick(ANIMALS), { color: pick(PALETTE) }),
+      class: `hero-char float${won ? ' new-sticker' : ''}`,
+      html: won ? renderSprite(won.sprite, { color: won.color })
+                : renderSprite(pick(ANIMALS), { color: pick(PALETTE) }),
     }),
     el('h2', { text: praise }),
     wonStars,
@@ -147,6 +153,57 @@ export function holdButton(svg, onHold, label, ms = 1200) {
   btn.addEventListener('pointercancel', cancel);
 
   return el('div', { class: 'hold-btn-wrap' }, btn, el('span', { class: 'hold-hint', text: 'hold' }));
+}
+
+/**
+ * A big text button that only fires after a sustained press — the same
+ * parent gate as holdButton(), for places a grown-up needs a clear label
+ * (the break screen). A fill sweeps across while it's held.
+ */
+export function holdBigButton(text, onHold, ms = 1500) {
+  const btn = el('button', { class: 'big-btn ghost hold-big', style: { '--hold-ms': `${ms}ms` } },
+    el('span', { class: 'hold-fill' }), el('span', { class: 'hold-text', text }));
+  btn.style.setProperty('--hold-ms', `${ms}ms`);
+  let timer = null;
+  const start = (e) => {
+    e.preventDefault();
+    btn.classList.add('holding');
+    timer = setTimeout(() => { sfx('sparkle'); cancel(); onHold(); }, ms);
+  };
+  const cancel = () => {
+    btn.classList.remove('holding');
+    if (timer) { clearTimeout(timer); timer = null; }
+  };
+  btn.addEventListener('pointerdown', start);
+  btn.addEventListener('pointerup', cancel);
+  btn.addEventListener('pointerleave', cancel);
+  btn.addEventListener('pointercancel', cancel);
+  // Keyboard / switch / VoiceOver activation has no hold; let it through.
+  btn.addEventListener('click', (e) => { if (e.detail === 0) onHold(); });
+  return btn;
+}
+
+/* ── break time ────────────────────────────────────────────────────────── */
+
+/**
+ * "Time for a break!" — shown when the grown-up's play-time limit is up
+ * (src/breaks.js). Nothing a child can tap dismisses it; a grown-up holds
+ * the button to give more time.
+ */
+export function breakScreen(onMore) {
+  const p = currentPlayer();
+  sfx('celebrate');
+  setTimeout(() => cheer(BREAK_CHEER), 450);
+  const overlay = el('div', { class: 'overlay celebration break-screen', role: 'dialog', 'aria-label': 'Time for a break' },
+    el('div', {
+      class: 'hero-char float sleepy',
+      html: renderSprite(p?.mascot || 'bunny', { color: p?.color || PALETTE[0] }),
+    }),
+    el('h2', { text: 'Time for a break!' }),
+    el('p', { class: 'break-note', text: 'Grown-ups: hold the button to keep playing.' }),
+    holdBigButton('Hold for more time', () => { dismissOverlay(overlay); onMore(); }));
+  document.body.append(overlay);
+  return overlay;
 }
 
 /** Human-readable line for each offlineStatus() outcome. This is the piece
@@ -204,10 +261,50 @@ export function settingsSheet(onClose) {
     (next) => setToyEnabled(toy.id, next),
   );
 
+  /** A row that steps through a few values on each tap. */
+  const BREAK_STEPS = [0, 10, 15, 20, 30];
+  const breakLabel = (m) => (m ? `${m} min` : 'Off');
+  const breakValue = el('span', { class: 'value-pill', text: breakLabel(getSettings().breakAfter) });
+  const breakRow = el('button', {
+    class: 'toggle',
+    'aria-label': 'Break reminder',
+    onclick: () => {
+      const cur = BREAK_STEPS.indexOf(getSettings().breakAfter);
+      const next = BREAK_STEPS[(cur + 1) % BREAK_STEPS.length];
+      setSetting('breakAfter', next);
+      breakValue.textContent = breakLabel(next);
+      sfx('tap');
+    },
+  }, el('span', { text: 'Break reminder after' }), breakValue);
+
+  /** One row per child, with a two-tap remove (never for the last one). */
+  const playersList = el('div', { class: 'players-list' });
+  const renderPlayers = () => {
+    const players = getPlayers();
+    playersList.replaceChildren(...players.map((p) => {
+      let sure = false;
+      const remove = players.length > 1 ? el('button', {
+        class: 'mini-btn',
+        text: 'Remove',
+        'aria-label': `Remove the ${p.mascot}, age ${p.age}`,
+        onclick: () => {
+          if (!sure) { sure = true; remove.textContent = 'Tap again'; remove.classList.add('armed'); return; }
+          removePlayer(p.id);
+          renderPlayers();
+        },
+      }) : null;
+      return el('div', { class: `player-row${p.id === currentPlayer()?.id ? ' current' : ''}` },
+        el('div', { class: 'player-face', html: renderSprite(p.mascot, { color: p.color }) }),
+        el('span', { text: `${p.mascot[0].toUpperCase()}${p.mascot.slice(1)} · age ${p.age}${p.id === currentPlayer()?.id ? ' · playing now' : ''}` }),
+        remove);
+    }));
+  };
+  renderPlayers();
+
   let armed = false;
   const resetBtn = el('button', {
     class: 'big-btn ghost',
-    text: 'Reset all stars',
+    text: "Reset this player's stars",
     onclick: () => {
       if (!armed) {
         armed = true;
@@ -228,11 +325,21 @@ export function settingsSheet(onClose) {
     el('h2', { text: 'Grown-ups' }),
     el('p', { text: 'Everything is stored on this device. There are no ads, no purchases, and nothing is sent anywhere.' }),
     offlineRow,
+    el('button', {
+      class: 'big-btn',
+      text: 'See progress',
+      onclick: () => { sfx('tap'); progressSheet(); },
+    }),
     toggle('Sound effects', 'sound'),
     toggle('Read instructions aloud', 'autoSpeak'),
     toggle('Cheer out loud', 'cheers'),
     toggle('Adjust difficulty automatically', 'adaptive'),
     el('p', { class: 'hint settings-note', text: 'Games step up a level after two perfect sessions, and down after a tricky one — never more than one level from the age you picked.' }),
+    breakRow,
+    el('p', { class: 'hint settings-note', text: 'Counts only time on screen. The break never interrupts a game mid-round; you hold a button to give more time.' }),
+    el('div', { class: 'section-heading', text: 'Players' }),
+    playersList,
+    el('p', { class: 'hint settings-note', text: 'Add a player by tapping the animal at the top left of the home screen. Each one keeps their own age, stars and stickers.' }),
     el('div', { class: 'section-heading', text: 'Games' }),
     ...GAMES.map(gameToggle),
     el('div', { class: 'section-heading', text: 'Free Play' }),

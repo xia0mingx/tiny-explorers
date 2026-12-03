@@ -15,7 +15,7 @@ import { el, wait, pick } from './util.js';
 import { glyph } from './art.js';
 import { topbar, iconButton, celebrate } from './ui.js';
 import { sfx, say, sayAuto, stopSpeech, cheer } from './audio.js';
-import { addStars, getSettings, getLevelState, setLevelState } from './state.js';
+import { addStars, getSettings, getLevelState, setLevelState, logSession, stickerCount } from './state.js';
 import { effectiveLevel, nextLevel, hintAfter } from './progress.js';
 import { ROUND_CHEERS, HINT_CHEER } from './cheers.js';
 
@@ -23,7 +23,7 @@ import { ROUND_CHEERS, HINT_CHEER } from './cheers.js';
  * Mount a game and run it to completion.
  * @param {object} o  game module, age, mount element, onExit callback
  */
-export function startGame({ game, age, mount, onExit }) {
+export function startGame({ game, age, mount, onExit, onFinish }) {
   /* The level the game actually plays at: the chosen age, nudged one step
      up or down by adaptive difficulty (src/progress.js) for games that
      opt in with `adaptive: true` — the ones whose wrong taps are a real
@@ -40,6 +40,20 @@ export function startGame({ game, age, mount, onExit }) {
   let roundMisses = 0;
   let hintTarget = null;   // node(s) or fn that ctx.hintable() registered
   let hinted = false;
+  let startedAt = Date.now();
+  let logged = false;      // this session is already in the play history
+
+  /** Add this session to the grown-ups' progress page. A session left
+   *  part-way is recorded too (done: false), if any round got played. */
+  function record(done) {
+    if (logged) return;
+    logged = true;
+    if (!done && roundIndex === 0) return;
+    logSession({
+      kind: 'game', id: game.id, ms: Date.now() - startedAt, level,
+      rounds: done ? total : roundIndex, done, misses, hints,
+    });
+  }
   let locked = false;      // ignore taps between "correct" and the next round
   let alive = true;        // false once the player leaves; stops queued timers
   let cleanups = [];
@@ -74,6 +88,7 @@ export function startGame({ game, age, mount, onExit }) {
   function teardown() {
     if (!alive) return;
     alive = false;
+    record(false);
     runCleanups();
     stopSpeech();
   }
@@ -174,17 +189,23 @@ export function startGame({ game, age, mount, onExit }) {
   }
 
   function finish() {
+    const stickersBefore = stickerCount();
     addStars(game.id, age, total);
+    const newSticker = stickerCount() > stickersBefore ? stickerCount() - 1 : null;
+    record(true);
     if (game.adaptive && getSettings().adaptive) {
       setLevelState(game.id, age, nextLevel(getLevelState(game.id, age), { misses, rounds: total }, age));
     }
     celebrate({
       starsWon: total,
+      sticker: newSticker,
       onAgain: () => {
         if (!alive) return;
         roundIndex = 0;
         misses = 0;
         hints = 0;
+        startedAt = Date.now();
+        logged = false;
         level = levelFor();
         for (let i = 0; i < total; i += 1) bar.node.querySelectorAll('.star-slot')[i]
           .innerHTML = glyph.starEmpty();
@@ -192,6 +213,7 @@ export function startGame({ game, age, mount, onExit }) {
       },
       onHome: exit,
     });
+    onFinish?.();
   }
 
   nextRound();

@@ -170,7 +170,12 @@ index.html
                           bubble pop) — no win state at all
   src/art.js              every sprite, drawn in code
   src/audio.js            WebAudio effects + on-demand speech synthesis
-  src/state.js            localStorage (age, stars, sound/speech settings)
+  src/state.js            localStorage: players (age, stars, levels, history), settings
+  src/progress.js         pure rules: adaptive levels, hints, progress summary
+  src/cheers.js           the spoken cheers
+  src/stickers.js         the sticker book's contents, in earning order
+  src/breaks.js           the optional play-time limit
+  src/progressPage.js     the grown-ups' progress page
   src/ui.js               top bar, confetti, celebration, parent gate + settings
   src/offline.js          service worker registration + "is it cached?" status
   src/cache-manifest.js   the file list sw.js caches, shared with src/offline.js
@@ -282,6 +287,34 @@ is never silently hidden by an old save. Both home-screen grids filter to
 enabled entries and re-render the moment the settings sheet closes, so a
 toggle takes effect immediately. If every game (or every toy) gets turned
 off, that grid shows a short explanation instead of going blank.
+
+### Players, stickers, progress and breaks
+
+**Players.** Siblings sharing an iPad each get a player, picked by their
+animal (never a name). The animal at the top left of home opens "Who's
+playing?", where a child switches player and a grown-up adds one or changes
+an age. Each player keeps their own age, stars, stickers, adaptive levels and
+history; settings and the game/toy switches are the device's. Players are
+removed in the grown-ups' settings. Saves from before players existed are
+folded into a first player on load (`migrate()` in `src/state.js`).
+
+**Sticker book.** Every 10 stars earns the next of 32 stickers, in a fixed
+order (`src/stickers.js`). They're counted from lifetime stars, so nothing is
+spent or lost. A session that earns one shows it on the celebration ("New
+sticker!"). The book button on home shows the collection, with locked
+stickers as silhouettes and a row of stars toward the next one.
+
+**Progress page** (grown-ups' settings → See progress). For the current
+player: sessions and minutes this week per game and toy, the level each
+adaptive game has settled at, and a plain-words flag where the last few
+finished sessions were all perfect ("Breezing through") or mostly needed hints
+("Finding it tricky"). Built from a capped session log on the device.
+
+**Break reminder** (off by default; 10, 15, 20 or 30 minutes). Only time on
+screen counts, and 10 minutes away starts a fresh sitting. It never
+interrupts a quiz round: a break that comes due mid-game waits for the
+celebration. Over home or a toy it shows straight away. A child can't tap it
+away; a grown-up holds the button for more time.
 
 ## Regenerating the icons
 
