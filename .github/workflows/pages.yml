@@ -21,7 +21,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # The unit tests (tests/*.test.mjs, plain `node --test`, no install step)
+  # gate the deploy: a red test means the site keeps the last good version.
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.mjs
+
   deploy:
+    needs: test
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

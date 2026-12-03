@@ -26,7 +26,9 @@ self.addEventListener('install', (e) => {
     caches.open(CACHE_NAME)
       // One missing file must not fail the whole install, so warm entries
       // individually rather than with addAll().
-      .then((c) => Promise.allSettled(SHELL.map((url) => c.add(url))))
+      // cache: 'reload' skips the browser's HTTP cache, so an update
+      // really fetches the new files rather than a copy of the old ones.
+      .then((c) => Promise.allSettled(SHELL.map((url) => c.add(new Request(url, { cache: 'reload' })))))
       .then(() => self.skipWaiting()),
   );
 });

@@ -30,7 +30,8 @@ export function iconButton(svg, onClick, label) {
  * @returns {{node: HTMLElement, fillStar: (i:number)=>void}}
  */
 export function topbar({ title, subtitle, onBack, starCount = 0 }) {
-  const stars = el('div', { class: 'stars' });
+  const stars = el('div', { class: 'stars', role: 'img', 'aria-label': `0 of ${starCount} stars` });
+  let filled = 0;
   const slots = range(starCount).map(() => {
     const s = el('div', { class: 'star-slot', html: glyph.starEmpty() });
     stars.append(s);
@@ -49,11 +50,20 @@ export function topbar({ title, subtitle, onBack, starCount = 0 }) {
     const slot = slots[i];
     if (!slot) return;
     slot.innerHTML = glyph.star();
+    filled = Math.max(filled, i + 1);
+    stars.setAttribute('aria-label', `${filled} of ${starCount} stars`);
     slot.classList.add('pop');
     setTimeout(() => slot.classList.remove('pop'), 380);
   }
 
-  return { node, fillStar };
+  /** Empty the whole track again (for "Play again"). */
+  function resetStars() {
+    slots.forEach((s) => { s.innerHTML = glyph.starEmpty(); });
+    filled = 0;
+    stars.setAttribute('aria-label', `0 of ${starCount} stars`);
+  }
+
+  return { node, fillStar, resetStars };
 }
 
 /* ── confetti ──────────────────────────────────────────────────────────── */
@@ -101,7 +111,7 @@ export function celebrate({ starsWon, sticker = null, onAgain, onHome }) {
     wonStars.append(svg);
   });
 
-  const overlay = el('div', { class: 'overlay celebration' },
+  const overlay = el('div', { class: 'overlay celebration', role: 'dialog', 'aria-label': praise },
     el('div', {
       class: `hero-char float${won ? ' new-sticker' : ''}`,
       html: won ? renderSprite(won.sprite, { color: won.color })
@@ -114,6 +124,8 @@ export function celebrate({ starsWon, sticker = null, onAgain, onHome }) {
       el('button', { class: 'big-btn ghost', text: 'More games', onclick: () => { sfx('tap'); dismissOverlay(overlay); onHome(); } })));
 
   document.body.append(overlay);
+  // Move focus in, so VoiceOver and switch users land on the choices.
+  overlay.querySelector('.big-btn')?.focus({ preventScroll: true });
   return overlay;
 }
 

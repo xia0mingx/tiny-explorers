@@ -350,10 +350,14 @@ no Pillow). PNGs are needed because iPadOS's "Add to Home Screen" reads
   teaching the game about stroke sequences first.
 - **The service worker is stale-while-revalidate**: it serves from cache
   instantly (the point of working offline) and refreshes each entry in the
-  background. A deployed update therefore lands on the *second* launch after it
-  ships, not the first — the right trade for an app whose main job is working
-  with zero network. Bump `CACHE_NAME` in `src/cache-manifest.js` if you ever
-  need to force a clean re-cache.
+  background. A deployed update installs as a new worker (fetching every
+  file fresh, bypassing the HTTP cache) and takes over; `src/offline.js`
+  notices the takeover, and `main.js` reloads onto the new version the next
+  time the child is on the home screen with nothing open on top. The app
+  also checks for a new version each time it comes back to the foreground,
+  since a home-screen app can stay open for days. Bump `CACHE_NAME` in
+  `src/cache-manifest.js` with every shipped change — that byte change is
+  what makes browsers see a new worker.
 - Speech voice quality varies a lot by platform — iPadOS is good, Windows
   Chrome is robotic. Judge the audio on the actual target device.
 - **`display: grid` silently breaks a percentage `height` on an `<svg>` child**
@@ -417,6 +421,17 @@ no Pillow). PNGs are needed because iPadOS's "Add to Home Screen" reads
   It, Balance, Drawing, Gears — each finger carries its own thing) or, for
   a single target like Drive's car, use `leadFinger()` from `src/util.js`,
   which follows whichever finger is actually moving.
-- No test suite. Verification so far has been done by driving the real app in a
-  browser; if this grows, the pure logic worth testing first is maze generation,
-  pattern sequencing, and the tracing waypoint advance.
+- **Tests**: `node --test tests/*.test.mjs` (node 22, nothing to install).
+  They cover the pure logic: adaptive levels, hints and the progress
+  summary (`src/progress.js`), players and the save migration
+  (`src/state.js`), maze generation, pattern building, the tracing waypoint
+  advance, and that every spoken sentence has a clip and every file is in the
+  offline cache list. They run on every pull request (`tests.yml`) and gate
+  the deploy (`pages.yml`). Everything with a screen is still verified by
+  driving the real app in a browser.
+- **Accessibility**: every button has a spoken name (answer cards say what
+  they show, colour swatches say their colour, toggles say whether they're
+  on), the instruction is a live region so VoiceOver reads each new one,
+  the star track reads "3 of 6 stars", and the celebration takes focus. The
+  drag games (Mazes, Tracing, Sort It, Balance) aren't playable without a
+  finger yet.

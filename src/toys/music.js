@@ -54,11 +54,13 @@ export default {
       class: 'music-clear', text: 'Clear',
       onclick: () => {
         grid.forEach((row) => row.fill(false));
-        cellEls.forEach((row) => row.forEach((c) => c.classList.remove('on')));
+        cellEls.forEach((row) => row.forEach((c) => { c.classList.remove('on'); c.setAttribute('aria-pressed', 'false'); }));
       },
     });
     transport.append(playBtn, clearBtn);
 
+    // PENTATONIC is C D E G A, low to high.
+    const NOTE_NAMES = ['C', 'D', 'E', 'G', 'A'];
     PENTATONIC.forEach((freq, r) => {
       const row = el('div', { class: 'music-row' });
       cellEls[r] = [];
@@ -66,9 +68,12 @@ export default {
         const cell = el('button', {
           class: 'music-cell',
           style: { '--cell-color': ROW_COLORS[r] },
+          'aria-label': `${NOTE_NAMES[r]} note, beat ${c + 1}`,
+          'aria-pressed': 'false',
           onclick: () => {
             grid[r][c] = !grid[r][c];
             cell.classList.toggle('on', grid[r][c]);
+            cell.setAttribute('aria-pressed', String(grid[r][c]));
             if (grid[r][c]) playTone(freq, 0.3);
           },
         });

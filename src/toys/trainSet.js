@@ -27,7 +27,7 @@
    a river-free stretch for the hill), so they work on drawn tracks too. */
 
 import { el, pick, randInt, leadFinger } from '../util.js';
-import { PALETTE, shade, spriteBody } from '../art.js';
+import { PALETTE, shade, spriteBody, colorName } from '../art.js';
 import { sfx } from '../audio.js';
 
 const VIEW_H = 460;            // map units along the short side; the long side follows the container
@@ -592,7 +592,8 @@ export default {
         row.append(el('button', {
           class: `swatch ${c === color ? 'active' : ''}`,
           style: { background: c },
-          'aria-label': 'Train colour',
+          'aria-label': `${colorName(c)} train`,
+          'aria-pressed': String(c === color),
           onclick: () => { color = c; sfx('tap'); renderToolbar(); buildTrain(); },
         }));
       });

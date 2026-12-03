@@ -13,7 +13,7 @@
 */
 
 import { el, pick } from '../util.js';
-import { spriteBody, PALETTE } from '../art.js';
+import { spriteBody, PALETTE, colorName } from '../art.js';
 import { sfx } from '../audio.js';
 
 const STAMP_SPRITES = ['shinyStar', 'apple', 'balloon', 'flower', 'cupcake', 'butterfly'];
@@ -184,6 +184,8 @@ export default {
         BRUSH_SIZES.forEach((s) => {
           row.append(el('button', {
             class: `brush-size ${s === brushSize ? 'active' : ''}`,
+            'aria-label': `${['Thin', 'Medium', 'Thick', 'Extra thick'][BRUSH_SIZES.indexOf(s)] || 'Brush'} brush`,
+            'aria-pressed': String(s === brushSize),
             onclick: () => { brushSize = s; sfx('tap'); renderToolbar(); },
           }, el('span', { style: { width: `${s}px`, height: `${s}px` } })));
         });
@@ -191,6 +193,8 @@ export default {
         STAMP_SPRITES.forEach((sId) => {
           row.append(el('button', {
             class: `stamp-choice ${sId === stamp ? 'active' : ''}`,
+            'aria-label': `${sId === 'shinyStar' ? 'star' : sId} stamp`,
+            'aria-pressed': String(sId === stamp),
             html: `<svg viewBox="0 0 100 100">${spriteBody(sId, color)}</svg>`,
             onclick: () => { stamp = sId; sfx('tap'); renderToolbar(); },
           }));
@@ -201,6 +205,8 @@ export default {
         row.append(el('button', {
           class: `swatch ${c === color ? 'active' : ''}`,
           style: { background: c },
+          'aria-label': `${colorName(c)} paint`,
+          'aria-pressed': String(c === color),
           onclick: () => { color = c; sfx('tap'); renderToolbar(); },
         }));
       });

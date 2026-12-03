@@ -34,13 +34,44 @@ export function registerServiceWorker() {
   if (!('serviceWorker' in navigator)) { state = 'unsupported'; return; }
 
   state = 'registering';
+
+  // A page that was already under a worker when it loaded and then sees
+  // the controller change has just been taken over by a NEW version (sw.js
+  // skips waiting and claims clients). Its own modules are still the old
+  // ones, so it's ready to reload onto the update at a safe moment.
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return;   // first install, not an update
+    updateReady = true;
+    onUpdate?.();
+  });
+
   // Deferred to 'load' so registration never competes with first paint.
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js', { type: 'module' })
-      .then(() => { state = 'registered'; })
+      .then((reg) => {
+        state = 'registered';
+        // An iPad home-screen app can stay open for days without a
+        // navigation, which is when browsers check for a new sw.js on their
+        // own. Check whenever it comes back to the foreground too.
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      })
       .catch(() => { state = 'failed'; });
   });
 }
+
+/* ── updates ───────────────────────────────────────────────────────────── */
+
+let updateReady = false;
+let onUpdate = null;
+
+/** True once a newer version has installed and taken over this page. */
+export const isUpdateReady = () => updateReady;
+
+/** Called once when a newer version takes over (see above). */
+export function whenUpdateReady(fn) { onUpdate = fn; }
 
 /**
  * Ground truth for "can this iPad play with no network right now?" — used by

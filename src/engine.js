@@ -66,7 +66,8 @@ export function startGame({ game, age, mount, onExit, onFinish }) {
     onBack: () => exit(),
   });
 
-  const promptLabel = el('span');
+  // A live region, so VoiceOver reads each new instruction as it appears.
+  const promptLabel = el('span', { 'aria-live': 'polite' });
   const promptBar = el('div', { class: 'prompt' },
     promptLabel,
     iconButton(glyph.speaker(), () => say(promptText), 'Say that again'));
@@ -207,8 +208,7 @@ export function startGame({ game, age, mount, onExit, onFinish }) {
         startedAt = Date.now();
         logged = false;
         level = levelFor();
-        for (let i = 0; i < total; i += 1) bar.node.querySelectorAll('.star-slot')[i]
-          .innerHTML = glyph.starEmpty();
+        bar.resetStars();
         nextRound();
       },
       onHome: exit,

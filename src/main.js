@@ -12,7 +12,7 @@ import { glyph, renderSprite, toSilhouette, spriteBody, PALETTE } from './art.js
 import { holdButton, settingsSheet, iconButton, topbar, breakScreen } from './ui.js';
 import { enterScreen, centerOf } from './motion.js';
 import { unlock, sfx, stopSpeech, sayAuto } from './audio.js';
-import { registerServiceWorker } from './offline.js';
+import { registerServiceWorker, isUpdateReady, whenUpdateReady } from './offline.js';
 import { getAge, setAge, getStars, totalStars, isGameEnabled, isToyEnabled,
          getPlayers, currentPlayer, addPlayer, switchPlayer,
          lifetimeStars, stickerCount, STARS_PER_STICKER } from './state.js';
@@ -55,6 +55,7 @@ let inGame = false;  // a quiz game is on screen: a break waits for its end
 function leaveGame() {
   if (active) { active.destroy?.(); active = null; }
   inGame = false;
+  onHome = false;
   stopSpeech();
 }
 
@@ -62,6 +63,21 @@ function leaveGame() {
    Never mid-round: when the limit is crossed during a quiz game, the break
    waits for that game's celebration; over home, a toy or the sticker book
    it shows straight away. */
+
+/* ── updates (src/offline.js) ───────────────────────────────────────────────
+   A new version that installs while the app is open is applied by a reload
+   — but only at a safe moment: on the home screen, with nothing open on top
+   of it, so a child is never yanked out of a game or a drawing. */
+
+let onHome = false;
+function applyUpdateIfSafe() {
+  if (!isUpdateReady() || !onHome || document.querySelector('.overlay:not(.leaving)')) return;
+  location.reload();
+}
+whenUpdateReady(applyUpdateIfSafe);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') applyUpdateIfSafe();
+});
 
 function showBreak() {
   if (document.querySelector('.break-screen')) return;
@@ -254,7 +270,7 @@ function renderHome() {
     const earned = getStars(game.id, age);
     grid.append(el('button', {
       class: 'game-card',
-      'aria-label': game.title,
+      'aria-label': earned ? `${game.title}, ${earned} stars` : game.title,
       onclick: (e) => { sfx('tap'); play(game, e.currentTarget); },
     },
     el('div', { class: 'thumb', style: { background: `${game.color}2e` }, html: game.icon() }),
@@ -292,7 +308,9 @@ function renderHome() {
   app.replaceChildren(header, screen);
   screen.scrollTop = homeScroll;
   screen.addEventListener('scroll', () => { homeScroll = screen.scrollTop; }, { passive: true });
+  onHome = true;
   if (breakDue()) showBreak();
+  else applyUpdateIfSafe();
 }
 
 /** Back out of a game or toy to the home screen it was opened from. */
