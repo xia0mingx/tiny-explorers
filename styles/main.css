@@ -1305,7 +1305,20 @@ a.credit-link {
   margin-inline: calc(var(--stage-pad-x) * -1);
 }
 .gears-svg { width: 100%; height: 100%; touch-action: none; display: block; }
-.gear { cursor: pointer; }
+.gear { cursor: grab; }
+.gear-fixed { cursor: pointer; }
+.gears-tray { fill: #f3ebde; }
+/* Picking a gear up lifts it toward the finger and drops a shadow under it;
+   letting go settles it back down with the same spring. Transform and
+   opacity only, so the carry stays on the compositor. */
+.gear-lift { transition: transform .45s var(--ease-spring); }
+.gear.lifted .gear-lift { transform: scale(1.08); }
+.gear-shadow { fill: #3a2a1a; opacity: 0; transition: opacity .3s ease-out; }
+.gear.lifted .gear-shadow { opacity: .18; }
+@media (prefers-reduced-motion: reduce) {
+  .gear-lift { transition: none; }
+  .gear.lifted .gear-lift { transform: none; }
+}
 
 /* ── Train Set ─────────────────────────────────────────────────────────── */
 

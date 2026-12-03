@@ -1,51 +1,58 @@
-/* Gear Machine — drag any gear around and the whole meshed chain turns
-   with it. Pure cause-and-effect engineering play: no objective, nothing
-   to get right, just watch how one gear turning makes its neighbours turn
-   the opposite way, faster or slower depending on size — a real
-   mechanical relationship, not a simulated one.
+/* Gear Machine — a little workbench of gears. The big gear with the
+   handle is bolted down: drag round it to turn the machine, or tap any
+   gear to give its chain a spin. Every other gear can be picked up, pulled
+   off the machine and put down anywhere, including in the parts tray.
 
-   Dragging directly sets rotation in real time (the gear tracks the
-   angle from its own centre to the finger every pointermove, and that
-   angle *is* its rotation — no easing, no physics, so it can never feel
-   like it's ignoring the drag). A quick tap with negligible movement
-   instead gives a fixed spin that winds down on its own, like a flicked
-   pinwheel — the two gestures are told apart by how far the pointer
-   actually moved between down and up, not by time held.
+   Drop a gear so it nearly touches another and it clicks in and meshes
+   (gearMath.restingPlace). Which gears turn together is worked out from
+   where they sit right now (gearMath.meshGraph), so a gear pulled off the
+   machine stops, and one pushed against a spinning chain joins in. Meshed
+   gears turn opposite ways, and a smaller gear turns faster, in exact
+   proportion to the radii (gearMath.driveRatios). No objective and no
+   wrong placement: a gear dropped on top of another just shuffles over
+   until it's touching, which also makes it mesh.
 
-   The physics: gears meshed in a chain always turn opposite directions
-   (that's what "meshed" means), and a bigger gear turns slower than a
-   smaller one it's driving, in exact proportion to their radii. Both
-   applyDelta() (while dragging) and boost() (on a tap) derive every
-   OTHER gear's rotation/velocity from the dragged/tapped gear's, scaled
-   by the radius ratio and sign-flipped once per step away from it,
-   rather than modelling contact forces between neighbours.
+   Gestures: on the bolted gear, moving the finger turns it (the angle from
+   its centre to the finger *is* its rotation, no easing). On a loose gear,
+   moving the finger carries it; it lifts on pickup and springs into place
+   on release, carrying the finger's velocity (motion.js spring2D). On any
+   gear, a touch that barely moves is a tap: a spin that winds down.
+   Reduce Motion: drops land at once, no lift; the spin stays, since the
+   turning gears are the toy itself.
 */
 
-import { el, pick, clamp } from '../util.js';
+import { el, pick } from '../util.js';
 import { PALETTE, shade, glyph } from '../art.js';
 import { sfx } from '../audio.js';
+import { reducedMotion, spring2D, releaseVelocity } from '../motion.js';
+import { meshGraph, driveRatios, restingPlace, meshes } from './gearMath.js';
 
 const TOOTH_DEPTH = 8;
 const TAP_BOOST = 0.09;
 const MAX_VELOCITY = 0.22;
 const FRICTION = 0.985;
-const DRAG_THRESHOLD = 6; // degrees of cumulative movement before it counts as a drag, not a tap
+const TURN_THRESHOLD = 6; // degrees turned before a touch on the crank is a drag, not a tap
+const MOVE_THRESHOLD = 7; // svg units moved before a touch on a loose gear picks it up
 
-/** A chain of 3 meshed gears: positions are derived from radii so adjacent
- *  gears sit exactly (r1 + r2) apart, i.e. actually touching/meshing. */
+const H = 270;
+const MIN_W = 360;  // the board widens to fill a landscape screen, up to MAX_W
+const MAX_W = 560;
+const TRAY_Y = 200; // the parts tray: the band along the bottom
+
+/** The starting machine: the bolted crank gear and two gears meshed with
+ *  it (centres exactly r1 + r2 apart), plus three spares in the tray. */
 const LAYOUT = [
-  { r: 52, teeth: 12 },
-  { r: 36, teeth: 9 },
-  { r: 22, teeth: 6 },
+  { r: 52, teeth: 12, cx: 70, cy: 100, fixed: true },
+  { r: 36, teeth: 9, cx: 158, cy: 100 },
+  { r: 22, teeth: 6, cx: 216, cy: 100 },
+  { r: 22, teeth: 6, cx: 60, cy: 236 },
+  { r: 28, teeth: 7, cx: 160, cy: 236 },
+  { r: 30, teeth: 8, cx: 280, cy: 236 },
 ];
 
-function buildGears(colors) {
-  let x = 84;
-  const cy = 104;
-  return LAYOUT.map((spec, i) => {
-    if (i > 0) x += LAYOUT[i - 1].r + spec.r;
-    return { ...spec, cx: x, cy, color: colors[i], rotation: 0, velocity: 0 };
-  });
+function buildGears(w) {
+  const dx = (w - MIN_W) / 2; // centre the starting layout on a wider board
+  return LAYOUT.map((spec) => ({ ...spec, cx: spec.cx + dx, color: pick(PALETTE), rotation: 0 }));
 }
 
 /** Alternating outer/inner radius points around the centre — not a
@@ -94,66 +101,98 @@ export default {
     </svg>`,
 
   mount(ctx) {
-    let colors = [pick(PALETTE), pick(PALETTE), pick(PALETTE)];
-    let gears = buildGears(colors);
-    let rafId = null;
+    let W = MIN_W;
+    let BOARD = { x: 0, y: 0, w: W, h: H };
+    let gears = [];
     let svg;
-    // pointerId -> { idx, lastAngle, moved }: each finger turns the gear it
+    let nodes = [];          // idx -> { root, spin } svg elements
+    let graph = null;        // meshGraph cache; null = needs rebuilding
+    let rafId = 0;
+    let lastT = 0;
+    const drivers = new Map(); // idx -> spin velocity, for tapped gears winding down
+    const springs = new Map(); // idx -> spring2D, for dropped gears settling
+    // pointerId -> what that finger is doing. Each finger owns the gear it
     // grabbed, so a second touch can't make the first finger's gear jump.
-    const drags = new Map();
+    const held = new Map();
 
     const wrap = el('div', { class: 'gears-wrap' });
-    const shuffle = el('button', {
-      class: 'gears-shuffle', 'aria-label': 'New colours', html: glyph.dice(),
+    const reset = el('button', {
+      class: 'gears-shuffle', 'aria-label': 'New gear machine', html: glyph.dice(),
       onclick: () => {
-        colors = [pick(PALETTE), pick(PALETTE), pick(PALETTE)];
-        gears = buildGears(colors);
+        held.clear(); springs.clear(); drivers.clear();
+        gears = buildGears(W);
         sfx('sparkle');
         render();
       },
     });
     ctx.stage.append(el('div', { class: 'gears-shell' },
-      el('div', { class: 'gears-toolbar' }, shuffle), wrap));
+      el('div', { class: 'gears-toolbar' }, reset), wrap));
 
-    function updateTransforms() {
-      gears.forEach((g, i) => {
-        wrap.querySelector(`.gear[data-i="${i}"]`)?.setAttribute(
-          'transform', `translate(${g.cx},${g.cy}) rotate(${g.rotation})`);
-      });
+    /* Gears held by a finger or still flying don't mesh with anything. */
+    const offBoard = () => {
+      const s = new Set(springs.keys());
+      held.forEach((h) => { if (h.mode === 'move') s.add(h.idx); });
+      return s;
+    };
+    const getGraph = () => (graph ??= meshGraph(gears, offBoard()));
+    const isHeld = (idx) => [...held.values()].some((h) => h.idx === idx);
+
+    function place(i) {
+      const g = gears[i];
+      nodes[i]?.root.setAttribute('transform', `translate(${g.cx.toFixed(2)},${g.cy.toFixed(2)})`);
+    }
+    function spinTo(i) {
+      nodes[i]?.spin.setAttribute('transform', `rotate(${gears[i].rotation.toFixed(2)})`);
     }
 
-    /** Apply a rotation step to gear `idx` and propagate it to every other
-     *  gear in the chain, opposite in direction each step away and scaled
-     *  by radius ratio — used live while dragging. */
-    function applyDelta(idx, deltaDeg) {
+    /** Turn gear `idx` by `deltaDeg` and everything meshed with it. */
+    function turn(idx, deltaDeg) {
+      const ratios = driveRatios(gears, getGraph(), idx);
       gears.forEach((g, j) => {
-        const ratio = gears[idx].r / g.r;
-        const sign = Math.abs(j - idx) % 2 === 0 ? 1 : -1;
-        g.rotation = (g.rotation + deltaDeg * ratio * sign) % 360;
-      });
-      updateTransforms();
-    }
-
-    /** Same propagation rule, but adding to each gear's velocity instead of
-     *  its rotation directly — used for a tap's flick-and-decay spin. */
-    function boost(idx) {
-      gears.forEach((g, j) => {
-        const ratio = gears[idx].r / g.r;
-        const sign = Math.abs(j - idx) % 2 === 0 ? 1 : -1;
-        g.velocity = clamp(g.velocity + TAP_BOOST * ratio * sign, -MAX_VELOCITY, MAX_VELOCITY);
+        if (!ratios[j]) return;
+        g.rotation = (g.rotation + deltaDeg * ratios[j]) % 360;
+        spinTo(j);
       });
     }
 
-    function frame() {
-      let moving = false;
-      gears.forEach((g) => {
-        g.rotation = (g.rotation + g.velocity * 60) % 360;
-        g.velocity *= FRICTION;
-        if (Math.abs(g.velocity) > 0.002) moving = true;
-        else g.velocity = 0;
-      });
-      updateTransforms();
-      rafId = moving ? requestAnimationFrame(frame) : null;
+    const startLoop = () => {
+      if (!rafId) { lastT = performance.now(); rafId = requestAnimationFrame(tick); }
+    };
+
+    function tick(t) {
+      const dt = Math.min(0.05, (t - lastT) / 1000 || 1 / 60);
+      lastT = t;
+      const frames = dt * 60;
+      for (const [idx, sp] of springs) {
+        const done = sp.step(dt);
+        gears[idx].cx = sp.x;
+        gears[idx].cy = sp.y;
+        place(idx);
+        if (done) { springs.delete(idx); landed(idx); }
+      }
+      for (const [idx, v] of drivers) {
+        turn(idx, v * 60 * frames);
+        const next = v * FRICTION ** frames;
+        if (Math.abs(next) > 0.002) drivers.set(idx, next);
+        else drivers.delete(idx);
+      }
+      rafId = springs.size || drivers.size ? requestAnimationFrame(tick) : 0;
+    }
+
+    /** A dropped gear has come to rest: it rejoins the machine. */
+    function landed(idx) {
+      graph = null;
+      const g = gears[idx];
+      const others = offBoard();
+      const clicked = gears.some((h, j) => j !== idx && !others.has(j) && meshes(g, h));
+      sfx(clicked ? 'sparkle' : 'tap');
+    }
+
+    function spin(idx) {
+      const v = (drivers.get(idx) || 0) + TAP_BOOST;
+      drivers.set(idx, Math.min(v, MAX_VELOCITY));
+      sfx('tap');
+      startLoop();
     }
 
     const toSvgPoint = (e) => {
@@ -163,52 +202,117 @@ export default {
       return { x: p.x, y: p.y };
     };
 
+    function pickUp(h) {
+      h.mode = 'move';
+      drivers.delete(h.idx);
+      graph = null;
+      const node = nodes[h.idx].root;
+      node.parentNode.append(node); // carried gears ride above the rest
+      node.classList.add('lifted');
+    }
+
     function onDown(e) {
       const gearEl = e.target.closest('.gear');
       if (!gearEl) return;
       const idx = Number(gearEl.dataset.i);
+      if (isHeld(idx)) return; // already in another finger
       const g = gears[idx];
-      g.velocity = 0; // grabbing a gear stops any ongoing coast immediately
-      drags.set(e.pointerId, { idx, lastAngle: angleTo(g.cx, g.cy, toSvgPoint(e)), moved: 0 });
+      const p = toSvgPoint(e);
+      drivers.delete(idx); // grabbing a gear stops its own coast at once
+      const h = {
+        idx, start: p, moved: 0,
+        mode: g.fixed ? 'turn' : 'pending',
+        lastAngle: angleTo(g.cx, g.cy, p),
+        off: { x: g.cx - p.x, y: g.cy - p.y },
+        samples: [{ ...p, t: e.timeStamp }],
+      };
+      held.set(e.pointerId, h);
+      if (springs.has(idx)) { springs.delete(idx); pickUp(h); } // caught mid-flight
       try { svg.setPointerCapture(e.pointerId); } catch { /* not fatal */ }
       e.preventDefault();
     }
 
     function onMove(e) {
-      const drag = drags.get(e.pointerId);
-      if (!drag) return;
-      const g = gears[drag.idx];
-      const angle = angleTo(g.cx, g.cy, toSvgPoint(e));
-      const delta = angleDelta(drag.lastAngle, angle);
-      drag.lastAngle = angle;
-      drag.moved += Math.abs(delta);
-      applyDelta(drag.idx, delta);
+      const h = held.get(e.pointerId);
+      if (!h) return;
+      const g = gears[h.idx];
+      const p = toSvgPoint(e);
+      if (h.mode === 'turn') {
+        const angle = angleTo(g.cx, g.cy, p);
+        const delta = angleDelta(h.lastAngle, angle);
+        h.lastAngle = angle;
+        h.moved += Math.abs(delta);
+        turn(h.idx, delta);
+      } else {
+        h.samples.push({ ...p, t: e.timeStamp });
+        if (h.samples.length > 8) h.samples.shift();
+        if (h.mode === 'pending' && Math.hypot(p.x - h.start.x, p.y - h.start.y) >= MOVE_THRESHOLD) pickUp(h);
+        if (h.mode === 'move') {
+          g.cx = Math.min(Math.max(p.x + h.off.x, g.r), W - g.r);
+          g.cy = Math.min(Math.max(p.y + h.off.y, g.r), H - g.r);
+          place(h.idx);
+        }
+      }
       e.preventDefault();
     }
 
     function onUp(e) {
-      const drag = drags.get(e.pointerId);
-      if (!drag) return;
-      // A near-stationary tap (finger came down and up without really
-      // moving) reads as "spin this", not "I rotated it by ~0 degrees".
-      if (drag.moved < DRAG_THRESHOLD) {
-        boost(drag.idx);
-        sfx('tap');
-        if (!rafId) rafId = requestAnimationFrame(frame);
+      const h = held.get(e.pointerId);
+      if (!h) return;
+      held.delete(e.pointerId);
+      const { idx } = h;
+      if (h.mode === 'pending' || (h.mode === 'turn' && h.moved < TURN_THRESHOLD)) {
+        spin(idx);
+        return;
       }
-      drags.delete(e.pointerId);
+      if (h.mode !== 'move') return;
+
+      const g = gears[idx];
+      nodes[idx].root.classList.remove('lifted');
+      // Where it should land, around everything that's on the board or
+      // already heading somewhere (so two drops can't pick the same spot).
+      const skip = offBoard();
+      const others = gears
+        .map((o, j) => (springs.has(j) ? { ...o, cx: springs.get(j).target.x, cy: springs.get(j).target.y } : o))
+        .filter((o, j) => j !== idx && (springs.has(j) || !skip.has(j)));
+      const target = restingPlace({ x: g.cx, y: g.cy }, g.r, others, BOARD);
+      if (reducedMotion()) {
+        g.cx = target.x; g.cy = target.y;
+        place(idx);
+        landed(idx);
+        return;
+      }
+      const sp = spring2D({ x: g.cx, y: g.cy, ...releaseVelocity(h.samples) }, target,
+        { damping: 0.85, response: 0.35 });
+      sp.target = target;
+      springs.set(idx, sp);
+      startLoop();
     }
 
     function render() {
-      wrap.innerHTML = `<svg viewBox="0 0 300 200" class="gears-svg">
+      wrap.innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="gears-svg" role="img"
+          aria-label="Gear machine. Turn the big gear, tap a gear to spin it, or drag gears around.">
+          <rect class="gears-tray" x="6" y="${TRAY_Y}" width="${W - 12}" height="${H - TRAY_Y - 6}" rx="18"/>
           ${gears.map((g, i) => `
-            <g class="gear" data-i="${i}" transform="translate(${g.cx},${g.cy}) rotate(${g.rotation})">
-              <path d="${gearPath(g.r, g.teeth)}" fill="${g.color}"/>
-              <circle r="${g.r * 0.32}" fill="${shade(g.color, -25)}"/>
-              <circle r="${g.r * 0.1}" fill="${shade(g.color, -45)}"/>
+            <g class="gear${g.fixed ? ' gear-fixed' : ''}" data-i="${i}" transform="translate(${g.cx},${g.cy})">
+              <g class="gear-lift">
+                <circle class="gear-shadow" cx="3" cy="7" r="${g.r - 2}"/>
+                <g class="gear-spin" transform="rotate(${g.rotation})">
+                  <path d="${gearPath(g.r, g.teeth)}" fill="${g.color}"/>
+                  <circle r="${g.r * 0.32}" fill="${shade(g.color, -25)}"/>
+                  ${g.fixed ? `<circle cx="${g.r * 0.62}" r="${g.r * 0.15}" fill="${shade(g.color, -45)}"/>
+                    <circle cx="${g.r * 0.62}" r="${g.r * 0.07}" fill="#fff" opacity=".7"/>` : ''}
+                  <circle r="${g.r * 0.1}" fill="${shade(g.color, -45)}"/>
+                </g>
+              </g>
             </g>`).join('')}
         </svg>`;
       svg = wrap.querySelector('.gears-svg');
+      nodes = gears.map((_, i) => {
+        const root = svg.querySelector(`.gear[data-i="${i}"]`);
+        return { root, spin: root.querySelector('.gear-spin') };
+      });
+      graph = null;
       svg.addEventListener('pointerdown', onDown);
       svg.addEventListener('pointermove', onMove);
       svg.addEventListener('pointerup', onUp);
@@ -223,6 +327,12 @@ export default {
       if (rafId) cancelAnimationFrame(rafId);
     });
 
+    // Match the board's shape to the space it has, so there's no dead
+    // letterboxed margin a gear can't be dragged into.
+    const { clientWidth: cw, clientHeight: ch } = wrap;
+    if (cw && ch) W = Math.round(Math.min(MAX_W, Math.max(MIN_W, (H * cw) / ch)));
+    BOARD = { x: 0, y: 0, w: W, h: H };
+    gears = buildGears(W);
     render();
   },
 };
