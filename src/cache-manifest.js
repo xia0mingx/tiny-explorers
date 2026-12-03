@@ -13,8 +13,8 @@
 
 import { VOICE_LINES } from './voice-lines.js';
 
-export const CACHE_NAME = 'tiny-explorers-v38';
-export const APP_VERSION = '1.28.0';
+export const CACHE_NAME = 'tiny-explorers-v39';
+export const APP_VERSION = '1.29.0';
 
 export const SHELL = [
   './',
@@ -60,6 +60,7 @@ export const SHELL = [
   './src/toys/dotToDot.js',
   './src/toys/drive.js',
   './src/toys/gears.js',
+  './src/toys/gearMath.js',
   './src/toys/bubblePop.js',
   './src/toys/trainSet.js',
   './icons/icon.svg',
