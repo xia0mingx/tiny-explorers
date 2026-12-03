@@ -320,7 +320,8 @@ export default {
     // doesn't re-parse the scene markup on every intermediate frame.
     let lastViewBox = '';
     function layoutMap() {
-      const rect = wrap.getBoundingClientRect();
+      // Layout size, not getBoundingClientRect(): see drawing.js's resize().
+      const rect = { width: wrap.clientWidth, height: wrap.clientHeight };
       if (!rect.width || !rect.height) return;
       const view = viewFor(rect.width, rect.height);
       if (view.viewBox === lastViewBox) return;

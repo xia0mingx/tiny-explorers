@@ -54,11 +54,14 @@ export default {
     const g = canvas.getContext('2d');
 
     function resize() {
-      const rect = canvas.getBoundingClientRect();
+      // Layout size (clientWidth), not getBoundingClientRect(): the latter
+      // includes transforms, and the screen is mid zoom-in (motion.js's
+      // enterScreen) when this first fires — the canvas would be sized to
+      // 90% and never corrected, since its layout box doesn't change after.
       const dpr = window.devicePixelRatio || 1;
       const prev = canvas.width ? canvas.toDataURL() : null;
-      const w = Math.max(1, Math.round(rect.width * dpr));
-      const h = Math.max(1, Math.round(rect.height * dpr));
+      const w = Math.max(1, Math.round(canvas.clientWidth * dpr));
+      const h = Math.max(1, Math.round(canvas.clientHeight * dpr));
       canvas.width = w;
       canvas.height = h;
       g.lineCap = 'round';

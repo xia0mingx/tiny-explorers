@@ -24,7 +24,35 @@
 
   --tap: 88px;
   --radius: 28px;
-  --lift: 0 6px 0 rgba(64, 61, 82, .13), 0 12px 28px rgba(64, 61, 82, .12);
+  /* Depth: a crisp contact edge plus a soft ambient shadow, with a bright
+     inner top edge so a card reads as a lit, raised object rather than a
+     flat sticker. Bigger surfaces get the deeper --lift-lg. */
+  --lift:
+    inset 0 1.5px 0 rgba(255, 255, 255, .9),
+    0 1px 1px rgba(64, 61, 82, .06),
+    0 5px 0 rgba(64, 61, 82, .10),
+    0 14px 30px -6px rgba(64, 61, 82, .16);
+  --lift-lg:
+    inset 0 1.5px 0 rgba(255, 255, 255, .9),
+    0 2px 2px rgba(64, 61, 82, .06),
+    0 6px 0 rgba(64, 61, 82, .10),
+    0 24px 48px -12px rgba(64, 61, 82, .22);
+
+  /* Motion. Springs, not tweens (see src/motion.js): --ease-spring is
+     critically damped (Apple's damping 1.0, response 0.4) — graceful, no
+     overshoot, the default for everything. --ease-bounce (damping 0.6) is
+     kept for rewards: a star landing, a right answer popping. Press-down
+     feedback is a fast ease-out so it lands on the very first frame. The
+     cubic-bezier()s are fallbacks for browsers without CSS linear(). */
+  --ease-spring: cubic-bezier(.25, .9, .3, 1);
+  --ease-bounce: cubic-bezier(.2, 1.5, .4, 1);
+  --spring-dur: .6s;
+  --press-dur: 90ms;
+
+  /* Translucent material for anything that floats over the app (the
+     celebration, the grown-ups sheet). */
+  --material: rgba(255, 247, 237, .72);
+  --material-blur: blur(18px) saturate(170%);
   /* .toy-stage's own side padding, pulled out as a variable so a full-bleed
      element (Drawing's canvas, Drive's map) can cancel it out exactly via
      a matching negative margin instead of guessing a number that has to be
@@ -37,6 +65,13 @@
           "Varela Round", system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(0, 0.06, 0.186, 0.329, 0.466, 0.584, 0.682, 0.76, 0.821, 0.868, 0.903, 0.929, 0.949, 0.963, 0.973, 0.981, 0.986, 0.99, 0.993, 0.995, 0.997, 0.998, 0.998, 0.999, 1);
+    --ease-bounce: linear(0, 0.083, 0.273, 0.494, 0.701, 0.868, 0.985, 1.056, 1.089, 1.094, 1.083, 1.064, 1.043, 1.024, 1.009, 0.999, 0.994, 0.991, 0.991, 0.993, 0.994, 0.996, 0.998, 0.999, 1);
+  }
+}
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 html, body {
@@ -47,6 +82,7 @@ html, body {
   font-family: var(--font);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
+  font-optical-sizing: auto;
   -webkit-tap-highlight-color: transparent;
   -webkit-touch-callout: none;      /* no "copy/look up" popover on long-press */
   user-select: none;
@@ -94,10 +130,40 @@ svg { display: block; overflow: visible; }
   border-radius: 50%;
   background: var(--card);
   box-shadow: var(--lift);
-  transition: transform .12s ease, width .15s ease, height .15s ease;
 }
-.icon-btn:active { transform: scale(.92); }
 .icon-btn svg { width: 46%; height: 46%; }
+
+/* Press feedback, shared by everything tappable. It lands on touch-DOWN
+   (Apple: respond on press, not on release) with a quick ease-out, then
+   springs back when the finger lifts. Only transform animates, so it stays
+   on the compositor however busy the game is. Deliberately no hover styles
+   anywhere — on a tablet a hover state sticks after a tap and reads as
+   "still selected". */
+.icon-btn, .age-card, .game-card, .choice, .big-btn, .toggle,
+.draw-mode, .draw-clear, .brush-size, .stamp-choice, .swatch,
+.dressup-swatch, .dressup-shuffle, .dressup-backdrop-btn,
+.music-play, .music-clear, .drive-mode, .drive-horn, .gears-shuffle {
+  transition: transform var(--spring-dur) var(--ease-spring);
+}
+.icon-btn:active, .choice:active, .brush-size:active, .stamp-choice:active,
+.swatch:active, .dressup-swatch:active, .dressup-shuffle:active,
+.music-play:active, .gears-shuffle:active {
+  transform: scale(.92);
+  transition-duration: var(--press-dur);
+  transition-timing-function: ease-out;
+}
+.age-card:active, .game-card:active,
+.draw-mode:active, .draw-clear:active, .dressup-backdrop-btn:active,
+.music-clear:active, .drive-mode:active, .drive-horn:active {
+  transform: scale(.95);
+  transition-duration: var(--press-dur);
+  transition-timing-function: ease-out;
+}
+.toggle:active {
+  transform: scale(.98);
+  transition-duration: var(--press-dur);
+  transition-timing-function: ease-out;
+}
 
 /* holdButton()'s gear + tiny "hold" hint. Column so the hint sits directly
    under the icon rather than stretching the topbar's row; sized to stay out
@@ -112,17 +178,19 @@ svg { display: block; overflow: visible; }
 }
 .hold-hint {
   font-size: 9px;
-  font-weight: 600;
+  font-weight: 700;
   color: var(--ink-soft);
-  opacity: .5;
-  letter-spacing: .2px;
+  opacity: .55;
+  letter-spacing: .06em;            /* tiny text wants positive tracking */
+  text-transform: uppercase;
 }
 
 .title-block { flex: 1 1 auto; min-width: 0; }
 .title-block h1 {
   font-size: clamp(22px, 3vw, 34px);
   font-weight: 800;
-  letter-spacing: -.4px;
+  letter-spacing: -.02em;           /* tighten as text grows */
+  line-height: 1.1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -131,12 +199,14 @@ svg { display: block; overflow: visible; }
   font-size: clamp(14px, 1.7vw, 19px);
   color: var(--ink-soft);
   font-weight: 600;
+  letter-spacing: .005em;
+  margin-top: 2px;
 }
 
 /* Star track: one outline per round, filled as the child gets them right. */
 .stars { display: flex; gap: 8px; flex: 0 0 auto; }
 .stars svg { width: clamp(26px, 3.4vw, 40px); height: clamp(26px, 3.4vw, 40px); }
-.stars .star-slot { transition: transform .35s cubic-bezier(.2,1.6,.4,1); }
+.stars .star-slot { transition: transform var(--spring-dur) var(--ease-bounce); }
 .stars .star-slot.pop { transform: scale(1.45) rotate(12deg); }
 
 /* A phone in landscape has ~350-430px of total height to work with, and the
@@ -170,14 +240,24 @@ svg { display: block; overflow: visible; }
      from .game-grid, which used to scroll internally on its own. */
   overflow-y: auto;
   touch-action: pan-y;
+  /* Scroll edge effect instead of a hard divider: cards soften out where
+     they scroll up under the top bar and down off the bottom. The padding
+     keeps the resting layout clear of the fade. */
+  --edge: 14px;
+  padding-top: var(--edge);
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 var(--edge),
+                                      #000 calc(100% - var(--edge)), transparent);
+          mask-image: linear-gradient(to bottom, transparent, #000 var(--edge),
+                                      #000 calc(100% - var(--edge)), transparent);
 }
 
 .section-heading {
   flex: 0 0 auto;
-  font-size: clamp(16px, 2vw, 22px);
+  font-size: clamp(17px, 2.1vw, 24px);
   font-weight: 800;
-  color: var(--ink-soft);
-  padding: clamp(10px, 1.6vh, 18px) 4px clamp(6px, 1vh, 10px);
+  letter-spacing: -.01em;
+  color: var(--ink);
+  padding: clamp(12px, 1.8vh, 20px) 6px clamp(8px, 1.2vh, 12px);
 }
 .section-heading:first-child { padding-top: 0; }
 
@@ -188,11 +268,12 @@ svg { display: block; overflow: visible; }
 .hero h1 {
   font-size: clamp(30px, 5.4vw, 62px);
   font-weight: 900;
-  letter-spacing: -1.5px;
-  line-height: 1.05;
+  letter-spacing: -.03em;
+  line-height: 1.02;
 }
 .hero p {
-  margin-top: 8px;
+  margin-top: 10px;
+  line-height: 1.3;
   font-size: clamp(15px, 2.1vw, 24px);
   color: var(--ink-soft);
   font-weight: 600;
@@ -217,15 +298,15 @@ svg { display: block; overflow: visible; }
   padding: clamp(10px, 2vh, 26px) 10px;
   border-radius: var(--radius);
   background: var(--card);
-  box-shadow: var(--lift);
-  transition: transform .14s ease;
+  box-shadow: var(--lift-lg);
 }
-.age-card:active { transform: scale(.95); }
 .age-card svg { width: clamp(70px, 11vw, 140px); height: clamp(70px, 11vw, 140px); }
 .age-card .age-num {
   font-size: clamp(34px, 5vw, 62px);
   font-weight: 900;
   line-height: 1;
+  letter-spacing: -.03em;
+  font-variant-numeric: tabular-nums;
 }
 .age-card .age-label {
   font-size: clamp(13px, 1.6vw, 19px);
@@ -256,15 +337,17 @@ svg { display: block; overflow: visible; }
   border-radius: var(--radius);
   background: var(--card);
   box-shadow: var(--lift);
-  transition: transform .14s ease;
 }
-.game-card:active { transform: scale(.95); }
+/* Continuous-curvature-ish "squircle" thumb: a slightly larger radius than
+   a plain rounded square, with an inner highlight so the tile reads like an
+   app icon sitting on the card. */
 .game-card .thumb {
   width: clamp(72px, 8.5vw, 116px);
   height: clamp(72px, 8.5vw, 116px);
-  border-radius: 26px;
+  border-radius: 30%;
   display: grid;
   place-items: center;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .6), inset 0 -6px 14px rgba(255, 255, 255, .35);
 }
 .game-card .thumb svg { width: 76%; height: 76%; }
 .game-card h3 {
@@ -272,6 +355,7 @@ svg { display: block; overflow: visible; }
   font-weight: 800;
   text-align: center;
   line-height: 1.15;
+  letter-spacing: -.01em;
 }
 .game-card .earned {
   display: flex;
@@ -301,6 +385,8 @@ svg { display: block; overflow: visible; }
   font-size: clamp(18px, 2.6vw, 32px);
   font-weight: 800;
   text-align: center;
+  letter-spacing: -.015em;
+  line-height: 1.15;
 }
 .prompt .icon-btn {
   width: clamp(46px, 5vw, 60px);
@@ -328,16 +414,14 @@ svg { display: block; overflow: visible; }
   border-radius: var(--radius);
   background: var(--card);
   box-shadow: var(--lift);
-  transition: transform .14s ease;
 }
-.choice:active { transform: scale(.94); }
-.choice.correct { animation: pop .5s ease; }
+.choice.correct { animation: pop var(--spring-dur) var(--ease-spring); }
 .choice.wrong   { animation: wobble .45s ease; }
 .choice.dim     { opacity: .35; transition: opacity .3s ease; }
 
 @keyframes pop {
-  0%   { transform: scale(1); }
-  45%  { transform: scale(1.16) rotate(3deg); }
+  0%   { transform: scale(.94); }
+  35%  { transform: scale(1.14) rotate(3deg); }
   100% { transform: scale(1); }
 }
 /* A wrong tap wobbles and stays put. There is no fail state anywhere in this
@@ -347,6 +431,14 @@ svg { display: block; overflow: visible; }
   20%     { transform: translateX(-9px) rotate(-3deg); }
   45%     { transform: translateX(8px) rotate(3deg); }
   70%     { transform: translateX(-5px) rotate(-2deg); }
+}
+
+/* Each new round settles in rather than popping into existence. Only the
+   stage's own children animate, so a round swap never moves the top bar. */
+.stage:not(.toy-stage) > * { animation: settle var(--spring-dur) var(--ease-spring) backwards; }
+.stage:not(.toy-stage) > * + * { animation-delay: 50ms; }
+@keyframes settle {
+  from { opacity: 0; transform: translateY(14px) scale(.98); }
 }
 
 .row {
@@ -411,11 +503,40 @@ svg { display: block; overflow: visible; }
   flex-direction: column;
   align-items: center;
   gap: clamp(10px, 2vh, 26px);
-  background: rgba(255, 247, 237, .96);
+  /* A real material, not a flat wash: the game stays faintly visible,
+     blurred, underneath — the child can see where they'll land when it
+     goes away. The blur itself is static; only opacity animates. */
+  background: var(--material);
+  -webkit-backdrop-filter: var(--material-blur);
+          backdrop-filter: var(--material-blur);
   padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom);
-  animation: fade .3s ease;
+  animation: fade .3s ease-out;
   overflow-y: auto;
   touch-action: pan-y;
+}
+/* Leaving: same path out as in. Stops taking taps the instant it starts,
+   so nothing waits on the animation (see dismissOverlay in motion.js). */
+.overlay.leaving { animation: fade-out .32s ease-in forwards; pointer-events: none; }
+@keyframes fade-out { to { opacity: 0; } }
+
+/* The grown-ups sheet rises from the bottom and sinks back the same way.
+   The celebration grows out of the middle of the screen. */
+.overlay.settings .sheet { animation: rise var(--spring-dur) var(--ease-spring); }
+.overlay.settings.leaving .sheet { animation: sink .32s ease-in forwards; }
+@keyframes rise { from { transform: translateY(48px); opacity: 0; } }
+@keyframes sink { to { transform: translateY(48px); opacity: 0; } }
+
+.overlay.celebration > * { animation: bloom var(--spring-dur) var(--ease-bounce) backwards; }
+.overlay.celebration > :nth-child(2) { animation-delay: 60ms; }
+.overlay.celebration > :nth-child(4) { animation-delay: 220ms; }
+.overlay.celebration.leaving > * { animation: shrink .32s ease-in forwards; }
+@keyframes bloom { from { transform: scale(.6); opacity: 0; } }
+@keyframes shrink { to { transform: scale(.9); opacity: 0; } }
+/* .float lives on the hero itself; run it on an inner layer-free path by
+   chaining after the bloom instead of replacing it. */
+.overlay.celebration > .hero-char.float {
+  animation: bloom var(--spring-dur) var(--ease-bounce) backwards,
+             float 3s ease-in-out var(--spring-dur) infinite;
 }
 .overlay > *:first-child { margin-top: auto; }
 .overlay > *:last-child { margin-bottom: auto; }
@@ -424,13 +545,14 @@ svg { display: block; overflow: visible; }
 .overlay h2 {
   font-size: clamp(32px, 6vw, 72px);
   font-weight: 900;
-  letter-spacing: -1.5px;
+  letter-spacing: -.035em;
+  line-height: 1.02;
   text-align: center;
 }
 .overlay .hero-char { width: clamp(120px, 20vw, 240px); height: clamp(120px, 20vw, 240px); }
 .overlay .won-stars { display: flex; gap: 10px; }
 .overlay .won-stars svg { width: clamp(34px, 4.4vw, 56px); height: clamp(34px, 4.4vw, 56px); }
-.overlay .won-stars svg { animation: drop .5s cubic-bezier(.2,1.6,.4,1) backwards; }
+.overlay .won-stars svg { animation: drop var(--spring-dur) var(--ease-bounce) backwards; }
 @keyframes drop {
   from { transform: translateY(-40px) scale(.4); opacity: 0; }
   to   { transform: none; opacity: 1; }
@@ -444,10 +566,21 @@ svg { display: block; overflow: visible; }
   font-weight: 800;
   color: #fff;
   background: var(--mint);
-  box-shadow: 0 6px 0 rgba(0,0,0,.14), 0 12px 24px rgba(0,0,0,.14);
-  transition: transform .12s ease;
+  letter-spacing: -.01em;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, .35),
+    0 5px 0 rgba(0, 0, 0, .13),
+    0 14px 26px -8px rgba(0, 0, 0, .22);
 }
-.big-btn:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.14); }
+/* Pressed: the button sinks onto its own contact edge. The shadow swap is
+   instant (not transitioned — animating box-shadow repaints every frame);
+   the movement is a composited translate. */
+.big-btn:active {
+  transform: translateY(4px) scale(.98);
+  transition-duration: var(--press-dur);
+  transition-timing-function: ease-out;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, .35), 0 1px 0 rgba(0, 0, 0, .13);
+}
 .big-btn.ghost { background: var(--card); color: var(--ink); }
 
 .confetti {
@@ -474,14 +607,14 @@ svg { display: block; overflow: visible; }
 .sheet {
   width: min(520px, 92vw);
   padding: clamp(20px, 3vh, 34px);
-  border-radius: var(--radius);
+  border-radius: 34px;
   background: var(--card);
-  box-shadow: var(--lift);
+  box-shadow: var(--lift-lg);
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
-.sheet h2 { font-size: 28px; font-weight: 900; }
+.sheet h2 { font-size: 30px; font-weight: 900; letter-spacing: -.025em; }
 .sheet p  { font-size: 17px; color: var(--ink-soft); font-weight: 600; line-height: 1.4; }
 /* Offline-ready status: a distinct pill rather than body text, since it's
    answering a specific yes/no question ("safe to leave the house?") rather
@@ -523,11 +656,16 @@ svg { display: block; overflow: visible; }
   width: 34px; height: 34px;
   border-radius: 50%;
   background: #fff;
-  box-shadow: 0 2px 6px rgba(0,0,0,.2);
-  transition: transform .2s ease;
+  box-shadow: 0 2px 6px rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.04);
+  transform-origin: left center;
+  transition: transform var(--spring-dur) var(--ease-spring);
 }
 .switch.on { background: var(--mint); }
-.switch.on::after { transform: translateX(34px); }
+.switch.on::after { transform: translateX(34px); transform-origin: right center; }
+/* The thumb stretches toward where it's about to go while held — the
+   in-between frame hints at the outcome. scaleX, not width: no layout. */
+.toggle:active .switch::after { transform: scaleX(1.18); transition-duration: 150ms; }
+.toggle:active .switch.on::after { transform: translateX(34px) scaleX(1.18); }
 
 /* Long-press ring on the settings gear (see ui.js parentGate). */
 .icon-btn.holding svg { animation: spin 1.4s linear; }
@@ -538,6 +676,8 @@ svg { display: block; overflow: visible; }
   font-size: clamp(13px, 1.5vw, 17px);
   font-weight: 700;
   color: var(--ink-soft);
+  letter-spacing: .01em;
+  line-height: 1.4;
   padding-top: 6px;
 }
 /* Version and credit link share .hint's sizing; the link just needs to read
@@ -741,7 +881,7 @@ a.credit-link {
   box-shadow: var(--lift);
 }
 .diff-svg { width: 100%; height: 100%; display: block; }
-.ring { animation: ringIn .4s cubic-bezier(.2,1.6,.4,1); transform-box: fill-box;
+.ring { animation: ringIn var(--spring-dur) var(--ease-bounce); transform-box: fill-box;
         transform-origin: center; }
 @keyframes ringIn {
   from { transform: scale(1.9); opacity: 0; }
@@ -763,7 +903,7 @@ a.credit-link {
 
 .balance-svg { touch-action: none; }
 .pan { cursor: pointer; }
-.pan.correct { animation: pop .5s ease; transform-box: fill-box; transform-origin: center; }
+.pan.correct { animation: pop var(--spring-dur) var(--ease-spring); transform-box: fill-box; transform-origin: center; }
 .pan.wrong { animation: wobble .45s ease; transform-box: fill-box; transform-origin: center; }
 
 /* ═══ Free Play toys ═══════════════════════════════════════════════════════
@@ -1054,7 +1194,7 @@ a.credit-link {
   transform: scale(.4);
   transform-box: fill-box;
   transform-origin: center;
-  transition: opacity .35s ease .35s, transform .5s cubic-bezier(.2, 1.6, .4, 1) .35s;
+  transition: opacity .35s ease .35s, transform var(--spring-dur) var(--ease-bounce) .35s;
 }
 .dot-trail { transition: opacity .5s ease; }
 .dot-svg.finished .dot,
@@ -1077,7 +1217,7 @@ a.credit-link {
   font-size: clamp(20px, 3vw, 30px);
   white-space: nowrap;
   pointer-events: none;
-  transition: opacity .3s ease .5s, transform .45s cubic-bezier(.2, 1.6, .4, 1) .5s;
+  transition: opacity .3s ease .5s, transform var(--spring-dur) var(--ease-spring) .5s;
 }
 .dot-caption.show { opacity: 1; transform: translate(-50%, 0); }
 
@@ -1201,3 +1341,36 @@ a.credit-link {
 }
 .bubble-svg { width: 100%; height: 100%; touch-action: none; display: block; }
 .bubble { cursor: pointer; }
+
+/* ═══ Accessibility: motion, transparency, contrast ═══════════════════════
+   Reduced Motion keeps every piece of feedback but trades movement for a
+   gentle cross-fade: no zooms, no bounces, no looping float or pulse (slow
+   oscillations are exactly what bothers a sensitive child), no confetti. */
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --ease-bounce: var(--ease-spring); }
+  .float, .pulse, .dot.pulse { animation: none; }
+  .confetti { display: none; }
+  .stage:not(.toy-stage) > * { animation: fade .25s ease-out backwards; }
+  .overlay.settings .sheet,
+  .overlay.celebration > *,
+  .overlay.celebration > .hero-char.float,
+  .overlay .won-stars svg { animation: fade .25s ease-out backwards; }
+  .overlay.leaving,
+  .overlay.settings.leaving .sheet,
+  .overlay.celebration.leaving > * { animation: fade-out .2s ease-out forwards; }
+  .stars .star-slot.pop { transform: none; }
+  .choice.correct, .pan.correct { animation: fade .3s ease-out; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root { --material: rgba(255, 247, 237, .98); }
+  .overlay { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
+@media (prefers-contrast: more) {
+  :root { --ink-soft: #4d4960; }
+  .icon-btn, .age-card, .game-card, .choice, .sheet, .prompt, .toggle,
+  .big-btn.ghost { outline: 2px solid rgba(64, 61, 82, .55); outline-offset: -2px; }
+  .hold-hint { opacity: 1; }
+}

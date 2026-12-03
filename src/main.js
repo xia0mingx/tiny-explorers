@@ -9,6 +9,7 @@
 import { el } from './util.js';
 import { glyph, renderSprite, PALETTE } from './art.js';
 import { holdButton, settingsSheet } from './ui.js';
+import { enterScreen, centerOf } from './motion.js';
 import { unlock, sfx, stopSpeech } from './audio.js';
 import { registerServiceWorker } from './offline.js';
 import { getAge, setAge, getStars, totalStars, isGameEnabled, isToyEnabled } from './state.js';
@@ -19,6 +20,12 @@ import { TOYS } from './toys/index.js';
 
 const app = document.getElementById('app');
 let active = null;   // the running game, so navigating away can tear it down
+
+/* Where the last game was opened from, so backing out of it shrinks the
+   home screen back onto that same card (in and out along one path), and the
+   home grid's scroll position so the child lands back where they were. */
+let lastOrigin = null;
+let homeScroll = 0;
 
 /* iPadOS still fires pinch-zoom gestures even with user-scalable=no, and a
    two-finger stretch mid-drag would otherwise scale the whole app. */
@@ -32,6 +39,11 @@ const firstTouch = () => {
   window.removeEventListener('pointerdown', firstTouch);
 };
 window.addEventListener('pointerdown', firstTouch);
+
+/* iOS Safari only applies :active (every button's press-down feedback) when
+   a touchstart listener exists somewhere on the page. Feedback has to land
+   the instant a finger touches, not when it lifts. */
+document.addEventListener('touchstart', () => {}, { passive: true });
 
 function leaveGame() {
   if (active) { active.destroy?.(); active = null; }
@@ -50,7 +62,11 @@ function renderAgePicker() {
     grid.append(el('button', {
       class: 'age-card',
       'aria-label': `Age ${age}`,
-      onclick: () => { sfx('tap'); setAge(age); renderHome(); },
+      onclick: (e) => {
+        sfx('tap'); const from = centerOf(e.currentTarget);
+        setAge(age); homeScroll = 0; renderHome();
+        enterScreen(app, from, 'in');
+      },
     },
     el('div', { html: renderSprite(AGE_MASCOTS[age], { color: PALETTE[i * 2] }) }).firstElementChild,
     el('div', { class: 'age-num', text: String(age) }),
@@ -76,7 +92,10 @@ function renderHome() {
   const agePill = el('button', {
     class: 'icon-btn age-pill',
     'aria-label': `Age ${age}, tap to change`,
-    onclick: () => { sfx('tap'); renderAgePicker(); },
+    onclick: (e) => {
+      sfx('tap'); const from = centerOf(e.currentTarget); renderAgePicker();
+      enterScreen(app, from, 'out');
+    },
   }, el('span', { text: String(age) }));
 
   const stars = totalStars(age);
@@ -103,7 +122,7 @@ function renderHome() {
     grid.append(el('button', {
       class: 'game-card',
       'aria-label': game.title,
-      onclick: () => { sfx('tap'); play(game); },
+      onclick: (e) => { sfx('tap'); play(game, e.currentTarget); },
     },
     el('div', { class: 'thumb', style: { background: `${game.color}2e` }, html: game.icon() }),
     el('h3', { text: game.title }),
@@ -126,39 +145,52 @@ function renderHome() {
     toyGrid.append(el('button', {
       class: 'game-card',
       'aria-label': toy.title,
-      onclick: () => { sfx('tap'); playToy(toy); },
+      onclick: (e) => { sfx('tap'); playToy(toy, e.currentTarget); },
     },
     el('div', { class: 'thumb', style: { background: `${toy.color}2e` }, html: toy.icon() }),
     el('h3', { text: toy.title })));
   });
 
-  app.replaceChildren(header, el('div', { class: 'screen' },
+  const screen = el('div', { class: 'screen' },
     el('div', { class: 'section-heading', text: 'Games' }),
     grid,
     el('div', { class: 'section-heading', text: 'Free Play' }),
-    toyGrid));
+    toyGrid);
+  app.replaceChildren(header, screen);
+  screen.scrollTop = homeScroll;
+  screen.addEventListener('scroll', () => { homeScroll = screen.scrollTop; }, { passive: true });
+}
+
+/** Back out of a game or toy to the home screen it was opened from. */
+function backHome() {
+  renderHome();
+  enterScreen(app, lastOrigin, 'out');
 }
 
 /* ── screen: a game ────────────────────────────────────────────────────── */
 
-function play(game) {
+function play(game, card) {
   leaveGame();
+  lastOrigin = centerOf(card);
   active = startGame({
     game,
     age: getAge(),
     mount: app,
-    onExit: renderHome,
+    onExit: backHome,
   });
+  enterScreen(app, lastOrigin, 'in');
 }
 
-function playToy(toy) {
+function playToy(toy, card) {
   leaveGame();
+  lastOrigin = centerOf(card);
   active = startToy({
     toy,
     age: getAge(),
     mount: app,
-    onExit: renderHome,
+    onExit: backHome,
   });
+  enterScreen(app, lastOrigin, 'in');
 }
 
 /* ── boot ──────────────────────────────────────────────────────────────── */
