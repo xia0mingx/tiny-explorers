@@ -12,7 +12,7 @@
 */
 import { readFileSync, readdirSync } from 'node:fs';
 import { OBJECTS, ANIMALS, PLURALS, SHAPES } from '../src/art.js';
-import { ROUND_CHEERS, PRAISE, HINT_CHEER } from '../src/cheers.js';
+import { ROUND_CHEERS, PRAISE, HINT_CHEER, STICKER_CHEER, BREAK_CHEER } from '../src/cheers.js';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const lines = new Set();
@@ -66,6 +66,7 @@ for (const f of readdirSync(new URL('../src/games', import.meta.url))) {
 }
 
 // Cheers: every line in src/cheers.js.
-for (const c of [...ROUND_CHEERS, ...PRAISE, HINT_CHEER]) lines.add(c);
+for (const c of [...ROUND_CHEERS, ...PRAISE, HINT_CHEER, STICKER_CHEER, BREAK_CHEER]) lines.add(c);
+lines.add("Who's playing?");
 
 console.log(JSON.stringify([...lines].sort(), null, 1));

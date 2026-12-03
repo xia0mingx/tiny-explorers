@@ -54,3 +54,48 @@ export function nextLevel(prev, { misses, rounds }, age) {
 /** Wrong taps in one round before the answer starts to glow. Younger
  *  children get help sooner. */
 export const hintAfter = (level) => (level <= 3 ? 2 : 3);
+
+/* ── the grown-ups' progress page ─────────────────────────────────────────
+   Turns a player's session log (state.js logSession) into the few facts a
+   grown-up actually wants: what got played this week, for how long, and
+   where the child is breezing through or finding it tricky. */
+
+export const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** How the last few finished sessions of one game went. */
+export function trend(sessions) {
+  const done = sessions.filter((s) => s.done).slice(-3);
+  if (done.length < 2) return null;
+  if (done.every((s) => s.misses === 0)) return 'breezing';
+  const hard = done.filter((s) => s.hints > 0 || s.misses >= (s.rounds || 1));
+  if (hard.length >= 2) return 'tricky';
+  return null;
+}
+
+/**
+ * @param {Array} log   a player's session log, oldest first
+ * @param {number} now  ms timestamp
+ * @returns {{week:{sessions:number, minutes:number}, byId:Object<string,
+ *           {sessions:number, minutes:number, last:number|null, trend:string|null}>}}
+ */
+export function summarize(log, now = Date.now()) {
+  const recent = log.filter((s) => now - s.t < WEEK_MS);
+  const minutes = (list) => Math.round(list.reduce((m, s) => m + (s.ms || 0), 0) / 60000);
+  const byId = {};
+  for (const s of log) {
+    const k = `${s.kind}:${s.id}`;
+    byId[k] ||= { all: [], week: [] };
+    byId[k].all.push(s);
+    if (now - s.t < WEEK_MS) byId[k].week.push(s);
+  }
+  const out = {};
+  for (const [k, v] of Object.entries(byId)) {
+    out[k] = {
+      sessions: v.week.length,
+      minutes: minutes(v.week),
+      last: v.all.length ? v.all[v.all.length - 1].t : null,
+      trend: trend(v.all.filter((s) => s.kind === 'game')),
+    };
+  }
+  return { week: { sessions: recent.length, minutes: minutes(recent) }, byId: out };
+}

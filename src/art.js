@@ -1126,6 +1126,18 @@ export const glyph = {
        <polygon points="${starPoly(8, 50, 50, 40, 30)}" fill="#403d52"/>
        <circle cx="50" cy="50" r="14" fill="#fff"/></svg>`,
 
+  plus: () =>
+    `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 22 V78 M22 50 H78"
+       stroke="#b3aac8" stroke-width="12" stroke-linecap="round"/></svg>`,
+
+  /** Sticker book: an open book with a star on the page. */
+  book: () =>
+    `<svg viewBox="0 0 100 100" aria-hidden="true">
+       <path d="M50 26 Q34 16 12 20 V80 Q34 76 50 86 Q66 76 88 80 V20 Q66 16 50 26 Z" fill="#403d52"/>
+       <path d="M50 30 Q36 22 18 25 V74 Q36 72 50 79 Z" fill="#fff"/>
+       <path d="M50 30 Q64 22 82 25 V74 Q64 72 50 79 Z" fill="#fff"/>
+       <polygon points="${starPoly(5, 66, 50, 12, 5)}" fill="#ffc93c"/></svg>`,
+
   check: () =>
     `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M22 52 L42 72 L78 30"
        stroke="#3fbf7f" stroke-width="14" fill="none"

@@ -155,6 +155,7 @@ export const VOICE_LINES = [
   'super-star',
   'tap-from-smallest-to-biggest',
   'that-s-it',
+  'time-for-a-break',
   'trace-the-arch',
   'trace-the-circle',
   'trace-the-curve',
@@ -224,7 +225,9 @@ export const VOICE_LINES = [
   'which-one-is-missing',
   'which-shadow-matches',
   'who-feels-the-same',
+  'who-s-playing',
   'yes',
   'you-did-it',
+  'you-got-a-new-sticker',
   'you-got-it',
 ];

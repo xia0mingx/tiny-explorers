@@ -15,3 +15,9 @@ export const PRAISE = ['Great job!', 'You did it!', 'Amazing!', 'Well done!',
 
 /** When the right answer starts to glow after a few wrong taps. */
 export const HINT_CHEER = "Here's a clue!";
+
+/** On the celebration screen when the session earned a sticker. */
+export const STICKER_CHEER = 'You got a new sticker!';
+
+/** When the grown-up's play-time limit is reached. */
+export const BREAK_CHEER = 'Time for a break!';
