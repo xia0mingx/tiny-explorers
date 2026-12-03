@@ -93,6 +93,7 @@ export default {
   subtitle: 'Animal or thing?',
   color: '#8ee36b',
   rounds: () => 5,
+  adaptive: true,
 
   icon: () => `<svg viewBox="0 0 100 100" aria-hidden="true">
       <rect x="4" y="52" width="42" height="34" rx="10" fill="#8ee36b"/>

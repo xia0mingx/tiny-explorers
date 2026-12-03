@@ -94,6 +94,7 @@ export default {
   subtitle: 'Find what changed',
   color: '#ff8fab',
   rounds: () => 3,
+  adaptive: true,
 
   icon: () => `<svg viewBox="0 0 100 100" aria-hidden="true">
       <rect x="4" y="20" width="42" height="58" rx="8" fill="#c7e9ff"/>
@@ -178,6 +179,24 @@ export default {
                       stroke-width="4" class="ring"/>`;
     };
 
+    // After a few misses, a dashed yellow ring pulses round one difference
+    // that hasn't been found yet, in both pictures.
+    const clearHint = () => {
+      for (const p of [left, rightPanel]) p.querySelectorAll('.hint-ring').forEach((n) => n.remove());
+    };
+    ctx.hintable(() => {
+      clearHint();
+      const idx = changed.find((i) => !found.has(i));
+      if (idx == null) return;
+      const slot = items[idx].slot;
+      for (const p of [left, rightPanel]) {
+        p.querySelector('.rings').insertAdjacentHTML('beforeend',
+          `<circle cx="${slot.x + slot.s / 2}" cy="${slot.y + slot.s / 2}" r="${slot.s * 0.7}"
+                   fill="none" stroke="#ffc93c" stroke-width="4" stroke-dasharray="7 6"
+                   class="hint-ring"/>`);
+      }
+    });
+
     const onTap = (e) => {
       const g = e.target.closest('[data-idx]');
       if (!g) return;
@@ -187,6 +206,7 @@ export default {
       if (found.has(idx)) return;
 
       found.add(idx);
+      clearHint();
       // Ring it in both pictures — including the panel where it's missing, so
       // the child can see what changed.
       for (const p of [left, rightPanel]) {

@@ -25,6 +25,14 @@ export const PALETTE = ['#ff8fab', '#ffc93c', '#5fd6a4', '#6cc0ff',
                         '#b79bff', '#ff9770', '#8ee36b', '#ff6b8a',
                         '#5ec8d8', '#ffa9e7'];
 
+/** Spoken/accessible names for PALETTE, in the same order. */
+const COLOR_NAMES = {
+  '#ff8fab': 'pink', '#ffc93c': 'yellow', '#5fd6a4': 'green', '#6cc0ff': 'blue',
+  '#b79bff': 'purple', '#ff9770': 'orange', '#8ee36b': 'light green', '#ff6b8a': 'red',
+  '#5ec8d8': 'teal', '#ffa9e7': 'light pink',
+};
+export const colorName = (hex) => COLOR_NAMES[hex] || '';
+
 export function shade(hex, amt) {
   const h = hex.replace('#', '');
   const to = (i) => {

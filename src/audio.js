@@ -237,6 +237,16 @@ export function stopSpeech() {
   try { speechSynthesis.cancel(); } catch { /* ignore */ }
 }
 
+/** A short spoken cheer (see src/cheers.js). Unlike instructions, these are
+ *  on by default — praise in a voice is most of what makes a right answer
+ *  feel good to a child who can't read the screen — but they go quiet with
+ *  "Sound effects" and have their own "Cheer out loud" switch. */
+export function cheer(text) {
+  const s = getSettings();
+  if (!s.sound || !s.cheers) return;
+  say(text);
+}
+
 /** Opt-in path for reading instructions aloud automatically, gated on the
  *  off-by-default `autoSpeak` setting. This is the only auto-play speech left
  *  in the app — everything else waits for the speaker button. */

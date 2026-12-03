@@ -1374,3 +1374,36 @@ a.credit-link {
   .big-btn.ghost { outline: 2px solid rgba(64, 61, 82, .55); outline-offset: -2px; }
   .hold-hint { opacity: 1; }
 }
+
+/* ═══ Hints ═══════════════════════════════════════════════════════════════
+   After a few wrong taps in one round (2 for ages 2-3, 3 for 4-5; see
+   src/progress.js), the right answer gets a warm yellow ring that pulses a
+   few times and then stays. Only the ring's opacity and transform animate. */
+.hinted { position: relative; }
+.hinted::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
+  border-radius: calc(var(--radius) + 8px);
+  border: 6px solid var(--yellow);
+  box-shadow: 0 0 22px rgba(255, 201, 60, .65);
+  pointer-events: none;
+  animation: hint-glow 1.1s ease-in-out 3 both;
+}
+@keyframes hint-glow {
+  0%   { opacity: 0;  transform: scale(1.1); }
+  35%  { opacity: 1;  transform: scale(1); }
+  70%  { opacity: .45; transform: scale(1.03); }
+  100% { opacity: 1;  transform: scale(1); }
+}
+.hint-ring { animation: hint-ring 1.1s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes hint-ring {
+  0%, 100% { opacity: 1;  transform: scale(1); }
+  50%      { opacity: .5; transform: scale(1.12); }
+}
+.settings-note { text-align: left; margin-top: -4px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .hinted::after { animation: fade .3s ease-out both; }
+  .hint-ring { animation: none; }
+}

@@ -119,6 +119,19 @@ soft two-note "hmm" (deliberately not a buzzer), and the child tries again.
 Every session ends in confetti. A 2-year-old who has just been told they were
 wrong puts the tablet down.
 
+**Nobody stays stuck.** After a few wrong taps in one round (two at ages 2-3,
+three at 4-5) the right answer gets a warm, pulsing yellow ring, and Spot It
+rings one difference that hasn't been found yet. A game opts in by calling
+`ctx.hintable(nodeOrFn)` for its answer; one that doesn't simply gets no hint.
+
+**Difficulty follows the child, gently.** Games whose wrong taps are a real
+signal (`adaptive: true` in the module: Counting, Shapes, Shadows, Patterns,
+Spot It, Sort It) step up one level after two sessions in a row with no wrong
+taps, and down one after a session with about a miss per round or more. They
+never drift more than one level from the age a grown-up picked, never leave
+2-5, and never change mid-session. The rules are pure functions in
+`src/progress.js`. A grown-up can turn this off in settings.
+
 **Nothing depends on reading.** Every instruction can be spoken aloud on demand
 via the speaker button, and every answer is answerable from the picture alone
 regardless of whether it's spoken — counting cards show dots next to the
@@ -205,11 +218,17 @@ files — nothing to download, and it keeps the app genuinely offline. They need
 a real user gesture before iPadOS will let them make a sound, so the first
 touch anywhere unlocks them. Sound effects can be turned off in settings.
 
-**Speech is silent by default.** Nothing speaks on its own — the speaker
-button next to each instruction is the only thing that ever talks, so a
-session is quiet unless a child specifically asks for it. A grown-up can flip
-"Read instructions aloud" on in settings to have every prompt spoken
-automatically instead, for a child too young to press the speaker on their own.
+**Instructions are silent by default.** No instruction speaks on its own:
+the speaker button next to each one is the only thing that reads it, so a
+session is quiet unless a child asks. A grown-up can flip "Read instructions
+aloud" on in settings to have every prompt spoken automatically instead, for a
+child too young to press the speaker on their own.
+
+**Cheers are the one exception.** A right answer gets a short spoken "You got
+it!", the celebration says its "Great job!" out loud, and a hint arrives with
+"Here's a clue!" (all in `src/cheers.js`). Praise in a voice is most of what
+makes a right answer feel good to a child who can't read the screen. Cheers go
+quiet with "Sound effects" and have their own "Cheer out loud" switch.
 
 **Every sentence is pre-recorded.** The voice a web app gets from
 `speechSynthesis` on iPad is robotic (the natural Siri voices aren't
