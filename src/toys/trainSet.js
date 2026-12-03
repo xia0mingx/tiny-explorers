@@ -548,7 +548,8 @@ export default {
     // layout, a rotation) so the loop always fills the screen — small
     // wobbles in size don't re-roll the track under the child.
     const ro = new ResizeObserver(() => {
-      const rect = wrap.getBoundingClientRect();
+      // Layout size, not getBoundingClientRect(): see drawing.js's resize().
+      const rect = { width: wrap.clientWidth, height: wrap.clientHeight };
       if (!rect.width || !rect.height) return;
       const aspect = Math.min(2.6, Math.max(0.45, rect.width / rect.height));
       if (lastAspect && Math.abs(aspect / lastAspect - 1) < 0.12) return;

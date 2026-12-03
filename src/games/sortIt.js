@@ -20,6 +20,7 @@
 
 import { el, pick, shuffle, range } from '../util.js';
 import { spriteBody, ANIMALS, OBJECTS, PALETTE } from '../art.js';
+import { spring2D, releaseVelocity, reducedMotion } from '../motion.js';
 
 /** Items per round — the only difficulty knob, same idea as Balance's
  *  MAX_ITEMS: how much can be held in mind at once, not a harder rule. */
@@ -168,8 +169,18 @@ export default {
       hintTimer = setTimeout(() => node.classList.remove('is-hint'), 1000);
     };
 
+    // pointerId -> { idx, off, samples }: the item that finger is carrying,
+    // where on the item it was grabbed (so it stays under that exact spot
+    // instead of jumping to centre on the finger), and recent positions for
+    // the release velocity. One entry per finger, so a palm resting
+    // elsewhere (or a second hand) neither moves nor drops the item the
+    // child is actually dragging.
+    const grabbed = new Map();
+    const isHeld = (idx) => [...grabbed.values()].some((g) => g.idx === idx);
+
     const itemMarkup = (it, idx) => `
-      <g data-idx="${idx}" transform="translate(${it.pos.x},${it.pos.y})" style="cursor:pointer">
+      <g data-idx="${idx}" transform="translate(${it.pos.x},${it.pos.y})${isHeld(idx) ? ' scale(1.12)' : ''}"
+         style="cursor:pointer">
         <svg x="${-ITEM / 2}" y="${-ITEM / 2}" width="${ITEM}" height="${ITEM}" viewBox="0 0 100 100">
           ${spriteBody(it.sprite, it.color)}
         </svg>
@@ -197,10 +208,32 @@ export default {
     paintTray();
     paintSlots();
 
-    // pointerId -> index of the item that finger is carrying. One entry per
-    // finger, so a palm resting elsewhere (or a second hand) neither moves
-    // nor drops the item the child is actually dragging.
-    const grabbed = new Map();
+    /* A dropped item springs home from wherever the finger let go of it,
+       carrying the finger's velocity, rather than teleporting. It can be
+       grabbed again mid-flight: the spring just stops and the finger takes
+       over from the item's live position. */
+    const springs = new Map(); // idx -> spring2D
+    let rafId = 0;
+    let lastT = 0;
+    const tick = (t) => {
+      const dt = Math.min(0.05, (t - lastT) / 1000 || 1 / 60);
+      lastT = t;
+      for (const [idx, sp] of springs) {
+        const done = sp.step(dt);
+        items[idx].pos = { x: sp.x, y: sp.y };
+        if (done) springs.delete(idx);
+      }
+      paintTray();
+      rafId = springs.size ? requestAnimationFrame(tick) : 0;
+    };
+    const sendHome = (idx, velocity) => {
+      const it = items[idx];
+      if (reducedMotion()) { it.pos = { ...it.home }; paintTray(); return; }
+      // Bouncy (damping 0.8) on purpose: the item was thrown, so a little
+      // overshoot as it lands reads as physical rather than decorative.
+      springs.set(idx, spring2D({ ...it.pos, ...velocity }, it.home, { damping: 0.8, response: 0.45 }));
+      if (!rafId) { lastT = performance.now(); rafId = requestAnimationFrame(tick); }
+    };
 
     const toSvgPoint = (e) => {
       const m = svg.getScreenCTM();
@@ -220,30 +253,42 @@ export default {
       const g = e.target.closest('[data-idx]');
       if (!g) return;
       const idx = Number(g.dataset.idx);
-      if ([...grabbed.values()].includes(idx)) return; // already in another finger
-      grabbed.set(e.pointerId, idx);
+      if (isHeld(idx)) return; // already in another finger
+      springs.delete(idx);     // caught mid-flight: the finger takes over from here
+      const p = toSvgPoint(e);
+      const at = items[idx].pos;
+      grabbed.set(e.pointerId, {
+        idx, off: { x: at.x - p.x, y: at.y - p.y }, samples: [{ ...p, t: e.timeStamp }],
+      });
       try { svg.setPointerCapture(e.pointerId); } catch { /* not fatal */ }
+      paintTray(); // lift it on touch-down, before it has moved at all
       e.preventDefault();
     };
 
     const onMove = (e) => {
-      const idx = grabbed.get(e.pointerId);
-      if (idx === undefined) return;
-      items[idx].pos = toSvgPoint(e);
-      setHot(binAt(items[idx].pos));
+      const g = grabbed.get(e.pointerId);
+      if (!g) return;
+      const p = toSvgPoint(e);
+      g.samples.push({ ...p, t: e.timeStamp });
+      if (g.samples.length > 8) g.samples.shift();
+      items[g.idx].pos = { x: p.x + g.off.x, y: p.y + g.off.y };
+      // The basket lights up for where the finger is, not the item's centre.
+      setHot(binAt(p));
       paintTray();
       e.preventDefault();
     };
 
     const onUp = (e) => {
-      const idx = grabbed.get(e.pointerId);
-      if (idx === undefined) return;
+      const g = grabbed.get(e.pointerId);
+      if (!g) return;
+      const { idx } = g;
       const it = items[idx];
       grabbed.delete(e.pointerId);
       setHot(null);
-      const drop = binAt(it.pos);
+      const drop = binAt(g.samples[g.samples.length - 1]);
+      const velocity = releaseVelocity(g.samples);
 
-      if (!drop) { it.pos = { ...it.home }; paintTray(); return; }
+      if (!drop) { sendHome(idx, velocity); return; }
 
       if (bins[drop].category === it.category) {
         it.sorted = drop;
@@ -254,8 +299,7 @@ export default {
       } else {
         ctx.nudge(wrap);
         showHint(drop === 'left' ? 'right' : 'left');
-        it.pos = { ...it.home };
-        paintTray();
+        sendHome(idx, velocity);
       }
     };
 
@@ -265,6 +309,7 @@ export default {
     svg.addEventListener('pointercancel', onUp);
     ctx.onCleanup(() => {
       clearTimeout(hintTimer);
+      cancelAnimationFrame(rafId);
       svg.removeEventListener('pointerdown', onDown);
       svg.removeEventListener('pointermove', onMove);
       svg.removeEventListener('pointerup', onUp);

@@ -8,6 +8,7 @@ import { getSettings, setSetting, resetProgress, isGameEnabled, setGameEnabled,
          isToyEnabled, setToyEnabled } from './state.js';
 import { offlineStatus } from './offline.js';
 import { APP_VERSION } from './cache-manifest.js';
+import { dismissOverlay } from './motion.js';
 import { GAMES } from './games/index.js';
 import { TOYS } from './toys/index.js';
 
@@ -96,7 +97,7 @@ export function celebrate({ starsWon, onAgain, onHome }) {
     wonStars.append(svg);
   });
 
-  const overlay = el('div', { class: 'overlay' },
+  const overlay = el('div', { class: 'overlay celebration' },
     el('div', {
       class: 'hero-char float',
       html: renderSprite(pick(ANIMALS), { color: pick(PALETTE) }),
@@ -104,8 +105,8 @@ export function celebrate({ starsWon, onAgain, onHome }) {
     el('h2', { text: praise }),
     wonStars,
     el('div', { class: 'row', style: { marginTop: '10px' } },
-      el('button', { class: 'big-btn', text: 'Play again', onclick: () => { sfx('tap'); overlay.remove(); onAgain(); } }),
-      el('button', { class: 'big-btn ghost', text: 'More games', onclick: () => { sfx('tap'); overlay.remove(); onHome(); } })));
+      el('button', { class: 'big-btn', text: 'Play again', onclick: () => { sfx('tap'); dismissOverlay(overlay); onAgain(); } }),
+      el('button', { class: 'big-btn ghost', text: 'More games', onclick: () => { sfx('tap'); dismissOverlay(overlay); onHome(); } })));
 
   document.body.append(overlay);
   return overlay;
@@ -165,8 +166,8 @@ const OFFLINE_MESSAGE = {
  *  home screen underneath (whose game and free-play grids a "Games"/"Free
  *  Play" toggle here can change) can re-render itself. */
 export function settingsSheet(onClose) {
-  const overlay = el('div', { class: 'overlay' });
-  const close = () => { overlay.remove(); onClose?.(); };
+  const overlay = el('div', { class: 'overlay settings' });
+  const close = () => { dismissOverlay(overlay); onClose?.(); };
 
   const offlineRow = el('p', { class: 'offline-status', text: 'Checking offline status…' });
   offlineStatus().then((s) => { offlineRow.textContent = OFFLINE_MESSAGE[s.state](s); });
