@@ -11,19 +11,35 @@
    a celebration. Nothing is timed.
 */
 
-import { el, wait } from './util.js';
+import { el, wait, pick } from './util.js';
 import { glyph } from './art.js';
 import { topbar, iconButton, celebrate } from './ui.js';
-import { sfx, say, sayAuto, stopSpeech } from './audio.js';
-import { addStars } from './state.js';
+import { sfx, say, sayAuto, stopSpeech, cheer } from './audio.js';
+import { addStars, getSettings, getLevelState, setLevelState } from './state.js';
+import { effectiveLevel, nextLevel, hintAfter } from './progress.js';
+import { ROUND_CHEERS, HINT_CHEER } from './cheers.js';
 
 /**
  * Mount a game and run it to completion.
  * @param {object} o  game module, age, mount element, onExit callback
  */
 export function startGame({ game, age, mount, onExit }) {
-  const total = game.rounds ? game.rounds(age) : 6;
+  /* The level the game actually plays at: the chosen age, nudged one step
+     up or down by adaptive difficulty (src/progress.js) for games that
+     opt in with `adaptive: true` — the ones whose wrong taps are a real
+     signal of struggle. Re-read on "Play again", so a step takes effect on
+     the next session, never mid-session. */
+  const levelFor = () => (game.adaptive && getSettings().adaptive
+    ? effectiveLevel(age, getLevelState(game.id, age).offset)
+    : age);
+  let level = levelFor();
+  const total = game.rounds ? game.rounds(level) : 6;
   let roundIndex = 0;
+  let misses = 0;          // wrong taps this session (drives adaptive level)
+  let hints = 0;           // rounds this session where the answer had to glow
+  let roundMisses = 0;
+  let hintTarget = null;   // node(s) or fn that ctx.hintable() registered
+  let hinted = false;
   let locked = false;      // ignore taps between "correct" and the next round
   let alive = true;        // false once the player leaves; stops queued timers
   let cleanups = [];
@@ -68,8 +84,23 @@ export function startGame({ game, age, mount, onExit }) {
     onExit();
   }
 
+  /** Make the round's right answer glow. Repeats on every later miss, so
+   *  a child who looked away still sees it. */
+  function showHint() {
+    if (!hintTarget) return;
+    if (!hinted) { hinted = true; hints += 1; cheer(HINT_CHEER); }
+    if (typeof hintTarget === 'function') { hintTarget(); return; }
+    for (const node of [hintTarget].flat()) {
+      node.classList.remove('hinted');
+      void node.offsetWidth;   // restart the glow
+      node.classList.add('hinted');
+    }
+  }
+
   const ctx = {
-    age,
+    /** The level to play at — the chosen age, unless adaptive difficulty
+     *  has stepped this game up or down. Games index their CONFIG by it. */
+    get age() { return level; },
     total,
     get roundIndex() { return roundIndex; },
     stage,
@@ -94,6 +125,9 @@ export function startGame({ game, age, mount, onExit }) {
     nudge(node) {
       if (locked) return;
       sfx('wrong');
+      misses += 1;
+      roundMisses += 1;
+      if (roundMisses >= hintAfter(level)) showHint();
       if (!node) return;
       node.classList.remove('wrong');
       void node.offsetWidth;     // restart the CSS animation
@@ -105,6 +139,11 @@ export function startGame({ game, age, mount, onExit }) {
      *  differences found). Rewards without advancing the round. */
     ping() { sfx('sparkle'); },
 
+    /** Register what to show after a few wrong taps this round: the right
+     *  answer's node (or several), or a function that draws its own clue.
+     *  Games that never call this simply get no hint. */
+    hintable(target) { hintTarget = target; },
+
     /** The round is solved. Awards the star and moves on. */
     async win(node) {
       if (locked || !alive) return;
@@ -112,6 +151,8 @@ export function startGame({ game, age, mount, onExit }) {
       if (node) node.classList.add('correct');
       sfx('correct');
       bar.fillStar(roundIndex);
+      // The last round's cheer is the celebration's own, bigger one.
+      if (roundIndex < total - 1) setTimeout(() => { if (alive) cheer(pick(ROUND_CHEERS)); }, 250);
 
       await wait(1150);
       if (!alive) return;
@@ -125,17 +166,26 @@ export function startGame({ game, age, mount, onExit }) {
   function nextRound() {
     runCleanups();
     locked = false;
+    roundMisses = 0;
+    hintTarget = null;
+    hinted = false;
     stage.replaceChildren();
     game.round(ctx);
   }
 
   function finish() {
     addStars(game.id, age, total);
+    if (game.adaptive && getSettings().adaptive) {
+      setLevelState(game.id, age, nextLevel(getLevelState(game.id, age), { misses, rounds: total }, age));
+    }
     celebrate({
       starsWon: total,
       onAgain: () => {
         if (!alive) return;
         roundIndex = 0;
+        misses = 0;
+        hints = 0;
+        level = levelFor();
         for (let i = 0; i < total; i += 1) bar.node.querySelectorAll('.star-slot')[i]
           .innerHTML = glyph.starEmpty();
         nextRound();

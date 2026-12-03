@@ -91,7 +91,7 @@ function groupSvg(items, colors, scatter) {
 function numberCard(n, onPick) {
   const dots = el('div', { class: 'dots' });
   range(n).forEach(() => dots.append(el('i')));
-  return el('button', { class: 'choice num-card', onclick: (e) => onPick(e.currentTarget) },
+  return el('button', { class: 'choice num-card', 'aria-label': String(n), onclick: (e) => onPick(e.currentTarget) },
     el('div', { class: 'num', text: String(n) }),
     dots);
 }
@@ -121,6 +121,7 @@ export default {
   subtitle: 'How many?',
   color: '#ffc93c',
   rounds: () => 6,
+  adaptive: true,
 
   icon: () => `<svg viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="26" cy="30" r="13" fill="#ff8fab"/>
@@ -193,10 +194,12 @@ export default {
 
     const row = el('div', { class: 'row' });
     options.forEach((n) => {
-      row.append(numberCard(n, (node) => {
+      const card = numberCard(n, (node) => {
         if (n === answer) ctx.win(node);
         else ctx.nudge(node);
-      }));
+      });
+      if (n === answer) ctx.hintable(card);
+      row.append(card);
     });
 
     ctx.stage.append(figure, row);

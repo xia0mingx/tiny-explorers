@@ -16,7 +16,7 @@
 */
 
 import { el, pick, shuffle, randInt, range } from '../util.js';
-import { spriteBody, PALETTE } from '../art.js';
+import { spriteBody, PALETTE, colorName } from '../art.js';
 
 const CONFIG = {
   2: { units: [['A', 'B']],                                     len: 4, choices: 2, middle: false },
@@ -38,6 +38,7 @@ export default {
   subtitle: 'What comes next?',
   color: '#b79bff',
   rounds: () => 6,
+  adaptive: true,
 
   icon: () => `<svg viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="16" cy="34" r="13" fill="#ff8fab"/>
@@ -98,8 +99,9 @@ export default {
 
     const row = el('div', { class: 'row' });
     shuffle(choiceItems).forEach((item) => {
-      row.append(el('button', {
+      const card = el('button', {
         class: 'choice pattern-choice',
+        'aria-label': `${colorName(item.color)} ${item.shape}`,
         html: tileSvg(item),
         onclick: (e) => {
           if (item.letter !== answer) return ctx.nudge(e.currentTarget);
@@ -112,7 +114,9 @@ export default {
           slot.classList.add('correct');
           ctx.win(e.currentTarget);
         },
-      }));
+      });
+      if (item.letter === answer) ctx.hintable(card);
+      row.append(card);
     });
 
     ctx.stage.append(el('div', { class: 'stage-figure' }, strip), row);

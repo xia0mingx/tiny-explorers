@@ -52,6 +52,7 @@ export default {
   subtitle: 'Find the match',
   color: '#6cc0ff',
   rounds: () => 6,
+  adaptive: true,
 
   icon: () => `<svg viewBox="0 0 100 100" aria-hidden="true">
       <circle cx="30" cy="30" r="20" fill="#ff8fab"/>
@@ -88,12 +89,14 @@ export default {
     const row = el('div', { class: 'row' });
     options.forEach((id, i) => {
       const rot = cfg.rotate ? randInt(0, 11) * 30 : 0;
-      row.append(el('button', {
+      const card = el('button', {
         class: 'choice shape-card',
         'aria-label': nameOf(id),
         html: shapeSvg(id, colors[i], rot),
         onclick: (e) => (id === answer ? ctx.win(e.currentTarget) : ctx.nudge(e.currentTarget)),
-      }));
+      });
+      if (id === answer) ctx.hintable(card);
+      row.append(card);
     });
 
     ctx.stage.append(row);

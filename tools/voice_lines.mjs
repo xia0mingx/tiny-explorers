@@ -12,6 +12,7 @@
 */
 import { readFileSync, readdirSync } from 'node:fs';
 import { OBJECTS, ANIMALS, PLURALS, SHAPES } from '../src/art.js';
+import { ROUND_CHEERS, PRAISE, HINT_CHEER } from '../src/cheers.js';
 
 const src = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8');
 const lines = new Set();
@@ -53,5 +54,8 @@ for (const m of names.matchAll(/:\s*'([^']+)'/g)) {
   lines.add(`${/^[aeiou]/.test(m[1]) ? 'An' : 'A'} ${m[1]}!`);
 }
 lines.add('A shape!'); // NAMES fallback
+
+// Cheers: every line in src/cheers.js.
+for (const c of [...ROUND_CHEERS, ...PRAISE, HINT_CHEER]) lines.add(c);
 
 console.log(JSON.stringify([...lines].sort(), null, 1));

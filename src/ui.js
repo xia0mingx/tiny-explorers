@@ -3,7 +3,8 @@
 
 import { el, range, pick } from './util.js';
 import { glyph, renderSprite, ANIMALS, PALETTE } from './art.js';
-import { sfx, stopSpeech } from './audio.js';
+import { sfx, stopSpeech, cheer } from './audio.js';
+import { PRAISE } from './cheers.js';
 import { getSettings, setSetting, resetProgress, isGameEnabled, setGameEnabled,
          isToyEnabled, setToyEnabled } from './state.js';
 import { offlineStatus } from './offline.js';
@@ -75,9 +76,6 @@ export function confetti(count = 70) {
 
 /* ── celebration ───────────────────────────────────────────────────────── */
 
-const PRAISE = ['Great job!', 'You did it!', 'Amazing!', 'Well done!',
-                'Super star!', 'Fantastic!', 'Hooray!'];
-
 /**
  * Full-screen "you finished" overlay.
  * Both buttons are big and far apart so a celebratory flailing hand doesn't
@@ -87,6 +85,7 @@ export function celebrate({ starsWon, onAgain, onHome }) {
   const praise = pick(PRAISE);
   sfx('celebrate');
   confetti();
+  setTimeout(() => cheer(praise), 450);   // after the fanfare's first notes
 
   const wonStars = el('div', { class: 'won-stars' });
   range(starsWon).forEach((i) => {
@@ -231,6 +230,9 @@ export function settingsSheet(onClose) {
     offlineRow,
     toggle('Sound effects', 'sound'),
     toggle('Read instructions aloud', 'autoSpeak'),
+    toggle('Cheer out loud', 'cheers'),
+    toggle('Adjust difficulty automatically', 'adaptive'),
+    el('p', { class: 'hint settings-note', text: 'Games step up a level after two perfect sessions, and down after a tricky one — never more than one level from the age you picked.' }),
     el('div', { class: 'section-heading', text: 'Games' }),
     ...GAMES.map(gameToggle),
     el('div', { class: 'section-heading', text: 'Free Play' }),

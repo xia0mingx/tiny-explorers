@@ -10,7 +10,8 @@ const KEY = 'tiny-explorers/v1';
 const DEFAULTS = {
   age: null,                 // 2 | 3 | 4 | 5, null until a grown-up picks one
   stars: {},                 // "<gameId>:<age>" -> total stars earned
-  settings: { sound: true, autoSpeak: false },
+  settings: { sound: true, autoSpeak: false, cheers: true, adaptive: true },
+  levels: {},                // "<gameId>:<age>" -> { offset, streak } (see progress.js)
   disabledGames: {},         // "<gameId>" -> true; absent/false means enabled
   disabledToys: {},          // "<toyId>" -> true; absent/false means enabled
 };
@@ -27,6 +28,7 @@ function load() {
       ...parsed,
       settings: { ...DEFAULTS.settings, ...(parsed.settings || {}) },
       stars: parsed.stars || {},
+      levels: parsed.levels || {},
       disabledGames: parsed.disabledGames || {},
       disabledToys: parsed.disabledToys || {},
     };
@@ -69,9 +71,20 @@ export const totalStars = (age) =>
     .filter(([k]) => k.endsWith(`:${age}`))
     .reduce((sum, [, v]) => sum + v, 0);
 
+/** Adaptive difficulty state for one game at one age: how many levels it
+ *  has drifted from that age, and the current run of perfect sessions. */
+export const getLevelState = (gameId, age) =>
+  data.levels[starKey(gameId, age)] || { offset: 0, streak: 0 };
+
+export function setLevelState(gameId, age, { offset, streak }) {
+  data.levels[starKey(gameId, age)] = { offset, streak };
+  save();
+}
+
 /** Used by the parent settings sheet. */
 export function resetProgress() {
   data.stars = {};
+  data.levels = {};
   save();
 }
 

@@ -55,6 +55,7 @@ export default {
   subtitle: 'Whose shadow?',
   color: '#5fd6a4',
   rounds: () => 6,
+  adaptive: true,
 
   icon: () => `<svg viewBox="0 0 100 100" aria-hidden="true">
       <g transform="translate(4,2) scale(0.52)">${
@@ -92,12 +93,14 @@ export default {
 
     const row = el('div', { class: 'row' });
     options.forEach((opt) => {
-      row.append(el('button', {
+      const card = el('button', {
         class: 'choice shadow-card',
-        'aria-label': 'shadow',
+        'aria-label': `${opt.flip ? 'backwards ' : ''}${opt.name} shadow`,
         html: renderSprite(opt.name, { silhouette: true, flip: opt.flip }),
         onclick: (e) => (opt.correct ? ctx.win(e.currentTarget) : ctx.nudge(e.currentTarget)),
-      }));
+      });
+      if (opt.correct) ctx.hintable(card);
+      row.append(card);
     });
 
     ctx.stage.append(row);

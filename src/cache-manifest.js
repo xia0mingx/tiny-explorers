@@ -13,8 +13,8 @@
 
 import { VOICE_LINES } from './voice-lines.js';
 
-export const CACHE_NAME = 'tiny-explorers-v34';
-export const APP_VERSION = '1.24.0';
+export const CACHE_NAME = 'tiny-explorers-v35';
+export const APP_VERSION = '1.25.0';
 
 export const SHELL = [
   './',
@@ -31,6 +31,8 @@ export const SHELL = [
   './src/engine.js',
   './src/toyShell.js',
   './src/offline.js',
+  './src/progress.js',
+  './src/cheers.js',
   './src/cache-manifest.js',
   './src/voice-lines.js',
   './src/games/index.js',
