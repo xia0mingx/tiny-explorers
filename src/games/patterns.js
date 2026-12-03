@@ -32,6 +32,17 @@ const tileSvg = (item) =>
      ${spriteBody(item.shape, item.color)}
    </svg>`;
 
+/**
+ * The pattern itself: `unit` repeated out to `len`, and where the gap goes.
+ * A middle gap must still leave one complete unit visible before it, or the
+ * rule isn't recoverable from what's on screen. Exported for the tests.
+ */
+export function makeSequence(unit, len, middle) {
+  const seq = range(len).map((i) => unit[i % unit.length]);
+  const blankAt = middle ? randInt(unit.length, len - 2) : len - 1;
+  return { seq, blankAt };
+}
+
 export default {
   id: 'patterns',
   title: 'Patterns',
@@ -67,14 +78,7 @@ export default {
       color: colors[letters.length + k],
     }));
 
-    // Repeat the unit out to the target length.
-    const seq = range(cfg.len).map((i) => unit[i % unit.length]);
-
-    // A middle gap must still leave one complete unit visible before it, or the
-    // rule isn't recoverable from what's on screen.
-    const blankAt = cfg.middle
-      ? randInt(unit.length, cfg.len - 2)
-      : cfg.len - 1;
+    const { seq, blankAt } = makeSequence(unit, cfg.len, cfg.middle);
     const answer = seq[blankAt];
 
     ctx.prompt(cfg.middle ? 'Which one is missing?' : 'What comes next?');

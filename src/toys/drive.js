@@ -22,7 +22,7 @@
 */
 
 import { el, pick, leadFinger } from '../util.js';
-import { PALETTE, shade } from '../art.js';
+import { PALETTE, shade, colorName } from '../art.js';
 import { sfx } from '../audio.js';
 
 const EASE = 0.14;
@@ -431,6 +431,8 @@ export default {
         row.append(el('button', {
           class: `swatch ${c === color ? 'active' : ''}`,
           style: { background: c },
+          'aria-label': `${colorName(c)} paint`,
+          'aria-pressed': String(c === color),
           onclick: () => { color = c; sfx('tap'); renderToolbar(); rebuildRig(); },
         }));
       });

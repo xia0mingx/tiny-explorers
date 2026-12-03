@@ -24,8 +24,9 @@ const HALF = CELL / 2;
 const ROAD = 62;               // corridor width
 const CONFIG = { 2: 3, 3: 4, 4: 5, 5: 6 };
 
-/** Recursive backtracker. Walls start closed; carving opens both sides. */
-function generate(cols, rows) {
+/** Recursive backtracker. Walls start closed; carving opens both sides.
+ *  Exported for tests/maze.test.mjs. */
+export function generate(cols, rows) {
   const at = (c, r) => r * cols + c;
   const cells = range(cols * rows).map(() => ({ n: true, e: true, s: true, w: true, seen: false }));
   const DIRS = [

@@ -80,6 +80,22 @@ const pickers = Object.fromEntries(
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
+/**
+ * How far along the path a finger at `p` has got, from `reached`. It can
+ * only move forward, only by up to LOOKAHEAD waypoints at a time, and only
+ * to a waypoint within TOL of the finger — which is why scribbling over the
+ * whole shape, or dragging it back to front, never completes it. Exported
+ * for tests/tracing.test.mjs.
+ */
+export function advance(reached, p, pts) {
+  const limit = Math.min(reached + LOOKAHEAD, pts.length - 1);
+  let next = reached;
+  for (let i = reached + 1; i <= limit; i += 1) {
+    if (dist(p, pts[i]) <= TOL) next = i;
+  }
+  return next;
+}
+
 export default {
   id: 'tracing',
   title: 'Tracing',
@@ -178,13 +194,9 @@ export default {
     const onMove = (e) => {
       if (e.pointerId !== owner || done) return;
       e.preventDefault();
-      const p = toSvg(e);
-      const limit = Math.min(reached + LOOKAHEAD, SAMPLES);
-      let advanced = false;
-      for (let i = reached + 1; i <= limit; i += 1) {
-        if (dist(p, pts[i]) <= TOL) { reached = i; advanced = true; }
-      }
-      if (!advanced) return;
+      const next = advance(reached, toSvg(e), pts);
+      if (next === reached) return;
+      reached = next;
 
       paint();
       // An occasional chime keeps a long trace feeling responsive.
