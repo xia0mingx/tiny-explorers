@@ -804,6 +804,77 @@ add('sparkle', (c) => `
 
 export const BUDDIES = ['blob', 'egg', 'boxy', 'puff', 'sparkle'];
 
+/* ── feelings ──────────────────────────────────────────────────────────────
+   The Feelings game draws the dress-up buddies' bodies with a face that
+   shows one of five moods. Each body keeps its face where its own sprite
+   has it (eye line, mouth line, eye spread), so a happy blob here is the
+   same blob a child dressed up in Dress-Up. Every mood differs in at least
+   two features (mouth AND brows/eyes), so none hinges on one small line. */
+
+const BUDDY_BODY = {
+  blob:    (c) => `<circle cx="50" cy="58" r="38" fill="${c}"/>`,
+  egg:     (c) => `<ellipse cx="50" cy="55" rx="30" ry="42" fill="${c}"/>`,
+  boxy:    (c) => `<rect x="14" y="20" width="72" height="72" rx="22" fill="${c}"/>`,
+  puff:    (c) => `<circle cx="32" cy="60" r="20" fill="${c}"/><circle cx="58" cy="50" r="26" fill="${c}"/>
+                   <circle cx="78" cy="62" r="18" fill="${c}"/><rect x="28" y="58" width="52" height="24" rx="12" fill="${c}"/>`,
+  sparkle: (c) => `<polygon points="${starPoly(5, 50, 54, 44, 19)}" fill="${c}"/>`,
+};
+const FACE_AT = {
+  blob:    { ey: 50, my: 64, s: 13 },
+  egg:     { ey: 46, my: 58, s: 12 },
+  boxy:    { ey: 48, my: 62, s: 13 },
+  puff:    { ey: 52, my: 66, s: 13 },
+  sparkle: { ey: 48, my: 60, s: 12 },
+};
+
+const brows = (ey, s, innerDy, outerDy) => [-1, 1].map((side) => {
+  const inner = 50 + side * (s - 6), outer = 50 + side * (s + 6);
+  return `<path d="M${outer} ${ey + outerDy} L${inner} ${ey + innerDy}" stroke="${EYE}" stroke-width="3.2" stroke-linecap="round"/>`;
+}).join('');
+
+const MOOD_FACE = {
+  happy: ({ ey, my, s }) => `${eyes(ey, s)}
+    <path d="M${50 - 9} ${my - 2} Q50 ${my + 11} ${50 + 9} ${my - 2} Z" fill="${EYE}"/>
+    <path d="M${50 - 5} ${my + 4} Q50 ${my + 8} ${50 + 5} ${my + 4}" fill="#ff7f9c"/>
+    ${blush(my - 4, s + 11)}`,
+  sad: ({ ey, my, s }) => `${eyes(ey, s)}${brows(ey, s, -11, -5)}
+    ${frown(my, 7)}
+    <path d="M${50 + s + 1} ${ey + 7} q-3.5 6 0 9.5 q3.5 -3.5 0 -9.5 z" fill="#6cc0ff"/>`,
+  surprised: ({ ey, my, s }) => `${eyes(ey, s, 6.4)}
+    <path d="M${50 - s - 6} ${ey - 10} q6 -5 12 0 M${50 + s - 6} ${ey - 10} q6 -5 12 0"
+          stroke="${EYE}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <ellipse cx="50" cy="${my + 3}" rx="5" ry="6.5" fill="${EYE}"/>`,
+  angry: ({ ey, my, s }) => `${eyes(ey, s)}${brows(ey, s, -4, -11)}
+    <path d="M${50 - 7} ${my + 4} Q50 ${my - 3} ${50 + 7} ${my + 4}" stroke="${EYE}" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+    <circle cx="${50 - s - 11}" cy="${my - 4}" r="5.4" fill="#ff5a5f" opacity=".45"/>
+    <circle cx="${50 + s + 11}" cy="${my - 4}" r="5.4" fill="#ff5a5f" opacity=".45"/>`,
+  sleepy: ({ ey, my, s }) => `
+    <path d="M${50 - s - 5} ${ey} q5 4.5 10 0 M${50 + s - 5} ${ey} q5 4.5 10 0"
+          stroke="${EYE}" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <ellipse cx="50" cy="${my + 2}" rx="3.2" ry="2.6" fill="${EYE}"/>
+    <text x="78" y="22" font-size="17" font-weight="900" fill="${EYE}" font-family="inherit">z</text>
+    <text x="88" y="11" font-size="12" font-weight="900" fill="${EYE}" font-family="inherit">z</text>`,
+};
+
+export const MOODS = ['happy', 'sad', 'surprised', 'angry', 'sleepy'];
+
+/** One buddy body showing a mood, as a complete <svg>. */
+export function feelingFace(body, mood, color, cls = '') {
+  return `<svg viewBox="0 0 100 100" class="${cls}" aria-hidden="true">
+    ${BUDDY_BODY[body](color)}${MOOD_FACE[mood](FACE_AT[body])}</svg>`;
+}
+
+/** A single letter drawn as a sticker-style tile glyph, for the Letters
+ *  game. Text, not paths: the system's rounded face draws it well at any
+ *  size, and a child is learning exactly the shapes that face draws. */
+export function letterGlyph(ch, color = '#403d52', cls = '') {
+  return `<svg viewBox="0 0 100 100" class="${cls}" aria-hidden="true">
+    <text x="50" y="52" text-anchor="middle" dominant-baseline="central"
+          font-size="82" font-weight="900" fill="${color}"
+          stroke="${shade(color, -60)}" stroke-width="2.5" paint-order="stroke"
+          style="font-family: var(--font)">${ch}</text></svg>`;
+}
+
 /** Overlays composited on top of a buddy body by the Dress-Up toy. Each
  *  carries its own default colours (ignoring any argument) so a picker
  *  preview and the live figure always show the same result. */

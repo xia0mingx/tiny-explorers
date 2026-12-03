@@ -11,5 +11,11 @@ import differences from './differences.js';
 import maze from './maze.js';
 import balance from './balance.js';
 import sortIt from './sortIt.js';
+import colors from './colors.js';
+import sizes from './sizes.js';
+import letters from './letters.js';
+import memory from './memory.js';
+import feelings from './feelings.js';
 
-export const GAMES = [counting, shapes, shadows, patterns, tracing, maze, differences, sortIt, balance];
+export const GAMES = [counting, shapes, colors, sizes, shadows, feelings, letters, patterns, memory,
+                      tracing, maze, differences, sortIt, balance];

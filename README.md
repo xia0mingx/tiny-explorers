@@ -1,6 +1,6 @@
 # Tiny Explorers
 
-A tablet-first learning app for **2-5 year olds**: nine quiz-style games with
+A tablet-first learning app for **2-5 year olds**: fourteen quiz-style games with
 a difficulty level for each age, plus a Free Play section of eight open-ended
 toys with no score and no correct answer. Built to be played on an iPad, held
 sideways, by a child who cannot read yet — but every screen also fits a phone,
@@ -76,6 +76,11 @@ star progress actually durable.
 | **Spot It** | attention to detail | 1 difference | 2 | 3 | 4, incl. mirrored |
 | **Sort It** | categorising | 3 animals/things to sort | 4 | 5 | 6 |
 | **Balance Scale** | equal amounts / early physics — drag items on or off until it levels | up to 3 per pan, 1 spare | up to 4, 2 spare | up to 6, 2 spare | up to 8, 3 spare |
+| **Colours** | colour names, then mixing | 2 balloons, splash to match | 3 things, splash to match | 4 different things, word only | half the rounds **mix paint** (red + yellow = ?) |
+| **Big & Small** | comparing size | big or little, 2 | biggest / smallest of 3 | of 4, closer sizes | **tap smallest to biggest** |
+| **Feelings** | emotions from faces | happy / sad | + surprised | + angry, sleepy | **who feels the same?** (match the face) |
+| **Letters** | letters and first sounds | same letter, 2 | same letter, 3 | capital to **small letter** | **first sound** of a picture |
+| **Memory** | working memory | 2 pairs | 3 pairs | 4 pairs | 6 pairs |
 
 Each session is a handful of rounds (3-6 depending on the game) and ends in a
 celebration, which keeps a sitting to roughly two to four minutes — about the
@@ -175,7 +180,7 @@ sw.js                     the service worker (stale-while-revalidate)
 A quiz game module is small and only does one thing: render a round into
 `ctx.stage` and call `ctx.win()` when it's solved. It never touches the star
 track, round counting or the reward animation — `engine.js` owns all of that,
-so the feedback loop is identical across all seven games.
+so the feedback loop is identical across every game.
 
 A free-play toy is even smaller: it gets a `stage` and `onCleanup()` from
 `toyShell.js` and nothing else — no prompt, no star track, no win/nudge, since
@@ -296,6 +301,11 @@ no Pillow). PNGs are needed because iPadOS's "Add to Home Screen" reads
 - **Adding a free-play toy**: drop a module in `src/toys/`, export `id`,
   `title`, `color`, `icon()` and `mount(ctx)` (no `rounds`/`round` — a toy
   never ends), and add it to `src/toys/index.js`.
+- **A game whose prompts are built from templates** (not plain quoted
+  literals in `ctx.prompt('...')`) should list every sentence it can say in
+  a `voiceLines()` method, so `tools/voice_lines.mjs` records them. Keep such
+  a module free of browser-only imports (`audio.js` touches `window` at load);
+  use `ctx.sfx` instead.
 - **Either way**, re-run `tools/make_voice.py` if the new game says anything,
   and add the new file(s) to the `SHELL` list in
   `src/cache-manifest.js` (shared by `sw.js` and the offline-ready indicator —

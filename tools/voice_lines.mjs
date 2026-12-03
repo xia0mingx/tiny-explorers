@@ -55,6 +55,16 @@ for (const m of names.matchAll(/:\s*'([^']+)'/g)) {
 }
 lines.add('A shape!'); // NAMES fallback
 
+// Games that list their own sentences (any game whose prompts are built
+// from templates rather than plain literals) via a voiceLines() method.
+for (const f of readdirSync(new URL('../src/games', import.meta.url))) {
+  if (f === 'index.js') continue;
+  const src = readFileSync(new URL(`../src/games/${f}`, import.meta.url), 'utf8');
+  if (!/voiceLines/.test(src)) continue;
+  const mod = await import(`../src/games/${f}`);
+  for (const line of mod.default.voiceLines()) lines.add(line);
+}
+
 // Cheers: every line in src/cheers.js.
 for (const c of [...ROUND_CHEERS, ...PRAISE, HINT_CHEER]) lines.add(c);
 

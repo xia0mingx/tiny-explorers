@@ -31,6 +31,19 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "audio", "voice")
 
 
+# How to SAY a letter on its own. Read bare, "A" comes out as the article
+# "uh"; spelling each letter's name keeps "Find the small letter A" right.
+LETTER_NAMES = dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ", [
+    "ay", "bee", "see", "dee", "ee", "eff", "jee", "aitch", "eye", "jay", "kay", "ell", "em",
+    "en", "oh", "pee", "cue", "ar", "ess", "tee", "you", "vee", "double-you", "ex", "why", "zee"]))
+
+
+def spoken(text):
+    """The text as Kokoro should read it (the slug still comes from the
+    on-screen text)."""
+    return re.sub(r"\bletter ([A-Z])\b", lambda m: f"letter {LETTER_NAMES[m.group(1)]}", text)
+
+
 def slug(text):
     # Must match voiceSlug() in src/audio.js.
     return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
@@ -57,7 +70,7 @@ def main():
         dest = os.path.join(OUT, f"{s}.mp3")
         if os.path.exists(dest) and not args.force:
             continue
-        audio, rate = kokoro.create(text, voice=VOICE, speed=SPEED, lang="en-us")
+        audio, rate = kokoro.create(spoken(text), voice=VOICE, speed=SPEED, lang="en-us")
         with tempfile.NamedTemporaryFile(suffix=".wav") as wav:
             sf.write(wav.name, audio, rate)
             # Trim leading silence so a tap answers instantly, keep a short
