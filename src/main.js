@@ -13,6 +13,7 @@ import { holdButton, settingsSheet, iconButton, topbar, breakScreen } from './ui
 import { enterScreen, centerOf } from './motion.js';
 import { unlock, sfx, stopSpeech, sayAuto } from './audio.js';
 import { registerServiceWorker, isUpdateReady, whenUpdateReady } from './offline.js';
+import { countVisit } from './visits.js';
 import { getAge, setAge, getStars, totalStars, isGameEnabled, isToyEnabled,
          getPlayers, currentPlayer, addPlayer, switchPlayer,
          lifetimeStars, stickerCount, STARS_PER_STICKER } from './state.js';
@@ -356,3 +357,4 @@ else renderHome();
 /* Offline support — see src/offline.js for what this actually checks (a
    secure context is required; plain http:// on a LAN IP can never register). */
 registerServiceWorker();
+countVisit();
