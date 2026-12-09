@@ -44,6 +44,9 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const { request } = e;
   if (request.method !== 'GET') return;
+  // Leave other origins (the visit counter in src/visits.js) to the browser:
+  // never cached, never answered from cache, never held up by this worker.
+  if (new URL(request.url).origin !== self.location.origin) return;
 
   e.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
