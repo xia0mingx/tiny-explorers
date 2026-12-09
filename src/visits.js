@@ -13,7 +13,7 @@
    xyz.goatcounter.com). Empty means counting is off.
 */
 
-export const GOATCOUNTER_CODE = '';
+export const GOATCOUNTER_CODE = 'tiny-explorer';
 
 /** The hit URL for one launch, or null when counting should not happen. */
 export function visitUrl({ code = GOATCOUNTER_CODE, hostname, online = true, rnd = Math.random() } = {}) {
