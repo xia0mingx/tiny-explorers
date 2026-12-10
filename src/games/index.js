@@ -16,6 +16,7 @@ import sizes from './sizes.js';
 import letters from './letters.js';
 import memory from './memory.js';
 import feelings from './feelings.js';
+import bee from './bee.js';
 
 export const GAMES = [counting, shapes, colors, sizes, shadows, feelings, letters, patterns, memory,
-                      tracing, maze, differences, sortIt, balance];
+                      tracing, maze, bee, differences, sortIt, balance];
