@@ -899,6 +899,141 @@ a.credit-link {
 }
 .maze-svg { width: 100%; height: 100%; touch-action: none; }
 
+/* ── Busy Bee ──────────────────────────────────────────────────────────── */
+
+/* Board on top and controls below in portrait; side by side once the
+   stage is wider than tall. The board is always the biggest square that
+   fits what the controls leave over. */
+.bee-layout {
+  --bee-btn: var(--tap);
+  --bee-chip: 56px;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(10px, 2vh, 22px);
+}
+.bee-board-slot {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.bee-board {
+  position: relative;
+  width: min(100cqw, 100cqh);
+  aspect-ratio: 1;
+}
+.bee-board-art, .bee-svg { width: 100%; height: 100%; }
+.bee-board.wrong { animation: wobble .45s ease; }
+
+/* One cell big, moved by transform only (src/games/bee.js). */
+.bee-bot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1.5%;
+  pointer-events: none;
+  filter: drop-shadow(0 6px 5px rgba(64, 61, 82, .25));
+}
+.bee-bot svg { width: 100%; height: 100%; }
+.bee-bot.is-home svg { animation: pop var(--spring-dur) var(--ease-spring); }
+.bee-foot { animation: bee-foot .45s var(--ease-bounce) backwards; transform-box: fill-box; transform-origin: center; }
+@keyframes bee-foot { from { transform: scale(0); opacity: 0; } }
+
+.bee-panel {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: clamp(8px, 1.6vh, 16px);
+  max-width: 100%;
+}
+
+.bee-chain {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, .6);
+  box-shadow: inset 0 0 0 2px rgba(64, 61, 82, .06);
+  max-width: calc(6 * var(--bee-chip) + 5 * 8px + 20px);
+}
+.bee-chain.wrong { animation: wobble .45s ease; }
+.bee-slot, .bee-chip {
+  width: var(--bee-chip);
+  height: var(--bee-chip);
+  border-radius: 16px;
+}
+.bee-slot { border: 3px dashed #d9d3e6; }
+.bee-chip {
+  display: grid;
+  place-items: center;
+  box-shadow: 0 3px 0 rgba(64, 61, 82, .18);
+  transition: transform .25s var(--ease-spring), opacity .25s ease;
+}
+.bee-chip svg { width: 62%; height: 62%; }
+.bee-chip.is-new { animation: bee-chip-in .5s var(--ease-bounce); }
+@keyframes bee-chip-in { from { transform: scale(.4); opacity: 0; } }
+.bee-chip.is-now { transform: scale(1.16); }
+.bee-chip.is-done { opacity: .45; }
+
+.bee-pad, .bee-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(8px, 1.4vw, 16px);
+}
+.bee-cmd {
+  width: var(--bee-btn);
+  height: var(--bee-btn);
+  display: grid;
+  place-items: center;
+  border-radius: 26px;
+  box-shadow: var(--lift), inset 0 -5px 0 rgba(0, 0, 0, .14);
+}
+.bee-cmd svg { width: 56%; height: 56%; }
+.bee-actions .icon-btn { width: var(--bee-btn); height: var(--bee-btn); }
+.bee-go {
+  height: var(--bee-btn);
+  width: calc(var(--bee-btn) * 1.6);
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  background: #3fbf7f;
+  box-shadow: var(--lift), inset 0 -5px 0 rgba(0, 0, 0, .14);
+}
+.bee-go svg { width: 40%; height: 60%; }
+.bee-cmd.hinted::after { border-radius: 34px; }
+/* While the bee flies, the controls rest: nothing to press until it's home. */
+.bee-layout.is-running .bee-pad,
+.bee-layout.is-running .bee-actions { opacity: .5; transition: opacity .2s ease; }
+
+@media (min-aspect-ratio: 5/4) {
+  .bee-layout { flex-direction: row; justify-content: center; }
+  .bee-board-slot { height: 100%; }
+  .bee-panel { max-width: 46%; }
+}
+/* A phone held upright: one row each for the arrows and the actions. */
+@media (max-width: 520px) {
+  .bee-layout { --bee-btn: 66px; --bee-chip: 40px; }
+  .bee-pad, .bee-actions { flex-wrap: nowrap; gap: 8px; }
+  .bee-chain { gap: 6px; padding: 8px; max-width: calc(6 * var(--bee-chip) + 5 * 6px + 16px); }
+}
+@media (max-height: 500px) {
+  .bee-layout { --bee-btn: 60px; --bee-chip: 40px; }
+  .bee-chain { padding: 6px; gap: 6px; }
+}
+
 /* ── Balance Scale ─────────────────────────────────────────────────────── */
 
 .balance-svg { touch-action: none; }

@@ -1,6 +1,6 @@
 # Tiny Explorers
 
-A tablet-first learning app for **2-5 year olds**: fourteen quiz-style games with
+A tablet-first learning app for **2-5 year olds**: fifteen quiz-style games with
 a difficulty level for each age, plus a Free Play section of eight open-ended
 toys with no score and no correct answer. Built to be played on an iPad, held
 sideways, by a child who cannot read yet — but every screen also fits a phone,
@@ -73,6 +73,7 @@ star progress actually durable.
 | **Patterns** | sequencing | AB, gap at end | AB / AAB | ABC / ABB | AABB, **gap in the middle** |
 | **Tracing** | pre-writing | lines, arcs | zigzag, wave, circle | circle, square, triangle | **numbers and letters** |
 | **Mazes** | planning | 3x3 | 4x4 | 5x5 | 6x6 |
+| **Busy Bee** | early coding: plan a chain of arrows, then press Go | 3x3, 1 rock, straight ahead only (forward/back) | 4x4, 2 rocks, turns, 2-4 moves | 5x5, 4 rocks, 3-6 moves | 6x6, 7 rocks, 5-9 moves |
 | **Spot It** | attention to detail | 1 difference | 2 | 3 | 4, incl. mirrored |
 | **Sort It** | categorising | 3 animals/things to sort | 4 | 5 | 6 |
 | **Balance Scale** | equal amounts / early physics — drag items on or off until it levels | up to 3 per pan, 1 spare | up to 4, 2 spare | up to 6, 2 spare | up to 8, 3 spare |
