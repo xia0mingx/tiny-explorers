@@ -389,8 +389,10 @@ svg { display: block; overflow: visible; }
   line-height: 1.15;
 }
 .prompt .icon-btn {
-  width: clamp(46px, 5vw, 60px);
-  height: clamp(46px, 5vw, 60px);
+  /* "Say that again" is the one control a pre-reader uses to hear the
+     question, so it gets more room than chrome: 64-72px on a tablet. */
+  width: clamp(48px, 6vmax, 72px);
+  height: clamp(48px, 6vmax, 72px);
   background: var(--bg-2);
   box-shadow: none;
 }
@@ -569,7 +571,9 @@ body:has(> .overlay:not(.leaving)) #app * { animation-play-state: paused; }
   border-radius: 999px;
   font-size: clamp(19px, 2.4vw, 28px);
   font-weight: 800;
-  color: #fff;
+  /* Ink, not white: white on --mint is 1.8:1, ink is 5.8:1. Grown-ups read
+     these labels, often at arm's length on a bright tablet. */
+  color: var(--ink);
   background: var(--mint);
   letter-spacing: -.01em;
   box-shadow:
@@ -707,14 +711,14 @@ a.credit-link {
 /* ── Counting ──────────────────────────────────────────────────────────── */
 
 .num-card {
-  width: clamp(92px, 10.5vw, 148px);
-  height: clamp(108px, 12.5vw, 168px);
+  width: clamp(92px, 10.5vmax, 148px);
+  height: clamp(108px, 12.5vmax, 168px);
   flex-direction: column;
   gap: clamp(4px, .8vh, 10px);
   padding: 10px;
 }
 .num-card .num {
-  font-size: clamp(42px, 5.6vw, 78px);
+  font-size: clamp(42px, 5.6vmax, 78px);
   font-weight: 900;
   line-height: 1;
 }
@@ -777,8 +781,8 @@ a.credit-link {
 
 /* The "hole" a block has to fit into: no colour, so form is the only cue. */
 .shape-hole {
-  width: clamp(96px, 15vw, 190px);
-  height: clamp(96px, 15vw, 190px);
+  width: clamp(96px, 15vmax, 190px);
+  height: clamp(96px, 15vmax, 190px);
   display: grid;
   place-items: center;
   padding: clamp(10px, 1.6vw, 22px);
@@ -787,8 +791,8 @@ a.credit-link {
   box-shadow: inset 0 4px 14px rgba(64, 61, 82, .12);
 }
 .shape-card {
-  width: clamp(84px, 10vw, 140px);
-  height: clamp(84px, 10vw, 140px);
+  width: clamp(84px, 10vmax, 140px);
+  height: clamp(84px, 10vmax, 140px);
   padding: clamp(9px, 1.2vw, 18px);
 }
 
@@ -806,7 +810,7 @@ a.credit-link {
 }
 .pattern-slot {
   flex: 1 1 0;
-  max-width: clamp(58px, 8vw, 108px);
+  max-width: clamp(58px, 8vmax, 108px);
   aspect-ratio: 1;
   display: grid;
   place-items: center;
@@ -814,25 +818,25 @@ a.credit-link {
 .pattern-slot.blank {
   border: 4px dashed #c9c2da;
   border-radius: 20px;
-  font-size: clamp(26px, 3.4vw, 46px);
+  font-size: clamp(26px, 3.4vmax, 46px);
   font-weight: 900;
   color: #b3aac8;
 }
 .pattern-choice {
-  width: clamp(80px, 9.5vw, 132px);
-  height: clamp(80px, 9.5vw, 132px);
+  width: clamp(80px, 9.5vmax, 132px);
+  height: clamp(80px, 9.5vmax, 132px);
   padding: clamp(9px, 1.2vw, 18px);
 }
 
 /* ── Shadows ───────────────────────────────────────────────────────────── */
 
 .shadow-target {
-  width: clamp(110px, 17vw, 220px);
-  height: clamp(110px, 17vw, 220px);
+  width: clamp(110px, 17vmax, 220px);
+  height: clamp(110px, 17vmax, 220px);
 }
 .shadow-card {
-  width: clamp(84px, 10.5vw, 148px);
-  height: clamp(84px, 10.5vw, 148px);
+  width: clamp(84px, 10.5vmax, 148px);
+  height: clamp(84px, 10.5vmax, 148px);
   padding: clamp(8px, 1.1vw, 16px);
 }
 
@@ -1085,7 +1089,7 @@ a.credit-link {
   background: var(--card);
   box-shadow: var(--lift);
 }
-.draw-mode.active { background: var(--pink); color: #fff; }
+.draw-mode.active { background: var(--pink); color: var(--ink); }
 .draw-clear { background: #fff2ea; color: #c65a2e; }
 
 .brush-size {
@@ -1145,19 +1149,49 @@ a.credit-link {
 }
 .dressup-stage {
   flex: 1 1 auto;
-  min-height: 0;
-  display: grid;
-  place-items: center;
+  min-height: 120px;
+  /* flex, not grid: the figure's max-height:100% doesn't resolve on an
+     <svg> inside a grid container (see .stage-figure). */
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
-.dressup-figure { width: clamp(140px, 24vw, 260px); height: clamp(140px, 24vw, 260px); }
+.dressup-figure { width: clamp(140px, 24vw, 260px); height: clamp(140px, 24vw, 260px); max-height: 100%; }
 
 .dressup-controls {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
   width: 100%;
   max-width: 560px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+  /* Swatches grow with the screen's height: 48px on a phone, 64px on an
+     iPad, where the 48px floor left most of the stage empty. */
+  --swatch: clamp(48px, min(7.6vh, 11vw), 64px);
+}
+
+/* Landscape: friend on the left, wardrobe on the right. Stacked, the four
+   swatch rows plus the actions are taller than a landscape phone's stage and
+   ran over the character (seen at 844x390). Side by side, the friend gets
+   the full height and the controls scroll if they still don't fit. */
+@media (orientation: landscape) {
+  .dressup-wrap { flex-direction: row; justify-content: center; gap: clamp(12px, 3vw, 40px); }
+  .dressup-stage { flex: 1 1 0; height: 100%; max-width: 46%; }
+  .dressup-figure {
+    width: clamp(140px, min(32vw, 52vh), 360px);
+    height: clamp(140px, min(32vw, 52vh), 360px);
+  }
+  .dressup-controls {
+    width: auto;
+    max-width: min(640px, 54%);
+    max-height: 100%;
+    padding: 10px 6px;
+  }
+  .dressup-controls > :first-child { margin-top: auto; }
+  .dressup-controls > :last-child { margin-bottom: auto; }
 }
 .dressup-row {
   display: flex;
@@ -1178,8 +1212,8 @@ a.credit-link {
   gap: 8px;
 }
 .dressup-swatch {
-  width: 48px;
-  height: 48px;
+  width: var(--swatch, 48px);
+  height: var(--swatch, 48px);
   border-radius: 14px;
   padding: 5px;
   background: var(--card);
@@ -1224,16 +1258,16 @@ a.credit-link {
   gap: 8px;
 }
 .dressup-backdrop-btn {
-  min-height: 52px;
-  padding: 0 22px;
+  min-height: 68px;
+  padding: 0 24px;
   border-radius: 999px;
   font-weight: 800;
-  font-size: 15px;
+  font-size: 19px;
   background: var(--card);
   box-shadow: var(--lift);
   color: var(--ink-soft);
 }
-.dressup-backdrop-btn.active { background: var(--purple); color: #fff; }
+.dressup-backdrop-btn.active { background: var(--purple); color: var(--ink); }
 
 .dressup-scene {
   flex: 1 1 auto;
@@ -1288,15 +1322,16 @@ a.credit-link {
   gap: 16px;
 }
 .music-play {
-  width: 72px;
-  height: 72px;
+  width: var(--tap);
+  height: var(--tap);
   border-radius: 50%;
   background: var(--card);
   box-shadow: var(--lift);
 }
 .music-play svg { width: 55%; height: 55%; margin: 0 auto; }
 .music-clear {
-  min-height: 52px;
+  min-height: 68px;
+  font-size: 19px;
   padding: 0 22px;
   border-radius: 999px;
   font-weight: 800;
@@ -1395,7 +1430,7 @@ a.credit-link {
   background: var(--card);
   box-shadow: var(--lift);
 }
-.drive-mode.active { background: var(--pink); color: #fff; }
+.drive-mode.active { background: var(--pink); color: var(--ink); }
 .drive-horn { background: #fff2ea; color: #c65a2e; }
 
 .drive-wrap {
@@ -1565,8 +1600,8 @@ a.credit-link {
    All five reuse .choice cards; .pick-card is the shared square answer. */
 
 .pick-card {
-  width: clamp(84px, 10.5vw, 148px);
-  height: clamp(84px, 10.5vw, 148px);
+  width: clamp(84px, 10.5vmax, 148px);
+  height: clamp(84px, 10.5vmax, 148px);
   padding: clamp(8px, 1.1vw, 16px);
 }
 .pick-card svg { width: 100%; height: 100%; }
@@ -1577,7 +1612,7 @@ a.credit-link {
   align-items: center;
   justify-content: center;
   gap: clamp(8px, 2vw, 28px);
-  height: clamp(110px, 17vw, 220px);
+  height: clamp(110px, 17vmax, 220px);
 }
 .letter-target > svg,
 .letter-target > div { height: 100%; aspect-ratio: 1; }
@@ -1585,7 +1620,7 @@ a.credit-link {
 
 /* Colours: paint splashes, and the "red + yellow = ?" sum. */
 .color-figure { gap: clamp(6px, 1.4vw, 20px); }
-.paint { width: clamp(80px, 13vw, 170px); aspect-ratio: 1; display: grid; place-items: center; }
+.paint { width: clamp(80px, 13vmax, 170px); aspect-ratio: 1; display: grid; place-items: center; }
 .paint svg { width: 100%; height: 100%; }
 .paint-op, .paint-q {
   font-size: clamp(34px, 5vw, 64px);
@@ -1602,8 +1637,8 @@ a.credit-link {
 .size-row { align-items: flex-end; }
 .size-card {
   position: relative;
-  width: clamp(96px, 14vw, 190px);
-  height: clamp(96px, 14vw, 190px);
+  width: clamp(96px, 14vmax, 190px);
+  height: clamp(96px, 14vmax, 190px);
   padding: clamp(8px, 1.1vw, 16px);
 }
 .size-card svg { width: 100%; height: 100%; }
@@ -1618,7 +1653,7 @@ a.credit-link {
   display: grid;
   place-items: center;
   background: var(--mint);
-  color: #fff;
+  color: var(--ink);
   font-size: 24px;
   font-weight: 900;
   box-shadow: var(--lift);
@@ -1687,12 +1722,20 @@ a.credit-link {
 
 /* Feelings: the faces are the answer, so they get the bigger cards. */
 .feel-card {
-  width: clamp(110px, 15vw, 200px);
-  height: clamp(110px, 15vw, 200px);
+  width: clamp(110px, 15vmax, 200px);
+  height: clamp(110px, 15vmax, 200px);
   padding: clamp(8px, 1.1vw, 16px);
 }
 .feel-card svg { width: 100%; height: 100%; }
-.feel-target { width: clamp(110px, 17vw, 220px); height: clamp(110px, 17vw, 220px); }
+.feel-target { width: clamp(110px, 17vmax, 220px); height: clamp(110px, 17vmax, 220px); }
+
+/* Answer cards size off the long side of the screen (vmax), so an iPad in
+   portrait gets the same big cards as in landscape. On a phone held upright
+   that would push the bigger three-card rows onto two lines, so there the
+   width caps them: three cards and their gaps always fit across. */
+@media (max-width: 560px) {
+  .size-card, .feel-card { width: min(clamp(96px, 15vmax, 200px), 26vw); height: min(clamp(96px, 15vmax, 200px), 26vw); }
+}
 .feel-target svg { width: 100%; height: 100%; }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1820,7 +1863,7 @@ a.credit-link {
   font-size: 16px;
   font-weight: 800;
 }
-.mini-btn.armed { background: var(--pink); color: #fff; }
+.mini-btn.armed { background: var(--pink); color: var(--ink); }
 
 /* Progress page */
 .progress-head { display: flex; align-items: center; gap: 14px; text-align: left; }

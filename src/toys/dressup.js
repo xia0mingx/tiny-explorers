@@ -104,6 +104,10 @@ export default {
       return `${OUTFIT[outfit].behind()}${spriteBody(body, c)}${OUTFIT[outfit].front()}${ACCESSORY[hat]()}`;
     }
 
+    // Outfits and hats are drawn on a pale copy of the current friend, so a
+    // small hat reads as "a hat on my friend" instead of a speck in a box.
+    const GHOST = '#ebe7f2';
+
     function swatchRow(label, items, current, renderItem, onPick, nameOf = (x) => x) {
       const strip = el('div', { class: 'dressup-strip' });
       items.forEach((item) => {
@@ -136,11 +140,11 @@ export default {
           (c) => { color = c; }),
         swatchRow('Outfit', OUTFIT_IDS, outfit,
           (o) => `<svg viewBox="0 0 100 100">${o === 'none'
-            ? '<circle cx="50" cy="50" r="6" fill="#d8d4e4"/>' : OUTFIT[o].behind() + OUTFIT[o].front()}</svg>`,
+            ? '<circle cx="50" cy="50" r="6" fill="#d8d4e4"/>' : OUTFIT[o].behind() + spriteBody(body, GHOST) + OUTFIT[o].front()}</svg>`,
           (o) => { outfit = o; }, (o) => OUTFIT_NAMES[o]),
         swatchRow('Hat', ACCESSORY_IDS, hat,
           (a) => `<svg viewBox="0 0 100 100">${a === 'none'
-            ? '<circle cx="50" cy="50" r="6" fill="#d8d4e4"/>' : ACCESSORY[a]()}</svg>`,
+            ? '<circle cx="50" cy="50" r="6" fill="#d8d4e4"/>' : spriteBody(body, GHOST) + ACCESSORY[a]()}</svg>`,
           (a) => { hat = a; }, (a) => HAT_NAMES[a]),
         el('div', { class: 'dressup-row dressup-actions' },
           el('button', {
