@@ -41,6 +41,7 @@ const PUFF_LIFE = 1.4;
 const RIVER_W = 54;
 const HILL_W = 86;
 const SAMPLE_STEP = 5;         // map units between track samples used for layout
+const LUT_STEP = 2;            // map units between cached track points the train rides on
 
 const SKINS = ['#ffd9b8', '#f2b88a', '#c98d5f', '#8d5a3b'];
 const HAIRS = ['#403d52', '#7a4a2a', '#e8b84a', '#c0502b'];
@@ -321,7 +322,32 @@ export default {
     const drawG = $('.trainset-draw');
 
     const wrapLen = (dist) => ((dist % trackLen) + trackLen) % trackLen;
-    const at = (dist) => trackEl.getPointAtLength(wrapLen(dist));
+    /* getPointAtLength() re-walks the whole curve on every call and was the
+       single biggest per-frame cost in the app (~20 calls a frame for the
+       engine, carriages and chimney). Sample the track once per layout into
+       a table every LUT_STEP units and interpolate between neighbours; at
+       2 units apart on a smooth spline the error is far below a pixel. */
+    let lut = null;   // Float32Array of x,y pairs, one per LUT_STEP of track
+    let lutN = 0;
+    function buildLut() {
+      lutN = Math.max(2, Math.ceil(trackLen / LUT_STEP));
+      lut = new Float32Array(lutN * 2);
+      for (let i = 0; i < lutN; i += 1) {
+        const p = trackEl.getPointAtLength((trackLen * i) / lutN);
+        lut[i * 2] = p.x;
+        lut[i * 2 + 1] = p.y;
+      }
+    }
+    const at = (dist) => {
+      const f = (wrapLen(dist) / trackLen) * lutN;
+      const i = Math.floor(f) % lutN;
+      const j = (i + 1) % lutN;
+      const t = f - Math.floor(f);
+      return {
+        x: lut[i * 2] + (lut[j * 2] - lut[i * 2]) * t,
+        y: lut[i * 2 + 1] + (lut[j * 2 + 1] - lut[i * 2 + 1]) * t,
+      };
+    };
     function pose(dist) {
       const p = at(dist);
       const ahead = at(dist + 3);
@@ -337,6 +363,7 @@ export default {
       trackG.innerHTML = trackMarkup(d);
       trackEl = trackG.querySelector('path[stroke-dasharray]');
       trackLen = trackEl.getTotalLength();
+      buildLut();
       const n = Math.max(40, Math.round(trackLen / SAMPLE_STEP));
       const samples = Array.from({ length: n }, (_, i) => {
         const p = at((trackLen * i) / n);

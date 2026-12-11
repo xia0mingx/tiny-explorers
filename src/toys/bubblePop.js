@@ -75,10 +75,12 @@ export default {
     ctx.stage.append(wrap);
 
     const svg = wrap.querySelector('.bubble-svg');
+    // Looked up once: the frame loop touches every bubble 60 times a second.
+    const nodes = bubbles.map((_, i) => svg.querySelector(`.bubble[data-i="${i}"]`));
     let rafId = null;
 
     function updateOne(b, i) {
-      const g = svg.querySelector(`.bubble[data-i="${i}"]`);
+      const g = nodes[i];
       if (!g) return;
       const scale = b.popped ? 1 + (b.popT / POP_FRAMES) * 0.6 : 1;
       const opacity = b.popped ? Math.max(0, 1 - b.popT / POP_FRAMES) : 1;

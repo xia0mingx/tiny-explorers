@@ -173,21 +173,32 @@ function chooseVoice() {
 export const voiceSlug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 const RECORDED = new Set(VOICE_LINES);
-const clips = new Map();   // slug -> Promise<AudioBuffer>
+const clips = new Map();   // slug -> Promise<AudioBuffer>, least recently used first
+/* A decoded clip is raw PCM at the device's rate (48kHz float: ~230KB for
+   a 1.2s line), not the 9KB mp3, so keeping every clip ever played would
+   grow by tens of MB over a long session on an older iPad. Keep the most
+   recent ones; anything older is re-read from the offline cache, which is
+   fast. */
+const MAX_CLIPS = 24;
 let playing = null;        // the clip source currently speaking
 let sayId = 0;             // bumps on every say()/stopSpeech(), so a clip that
                            // finishes loading late never talks over a newer one
 
 function loadClip(slug, ac) {
-  if (!clips.has(slug)) {
-    const p = fetch(`./audio/voice/${slug}.mp3`)
-      .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      // Callback form: older iPadOS Safari has no promise-returning decodeAudioData.
-      .then((buf) => new Promise((res, rej) => ac.decodeAudioData(buf, res, rej)));
-    p.catch(() => clips.delete(slug)); // let a later tap retry
-    clips.set(slug, p);
+  const cached = clips.get(slug);
+  if (cached) {
+    clips.delete(slug);   // re-insert: now the most recently used
+    clips.set(slug, cached);
+    return cached;
   }
-  return clips.get(slug);
+  const p = fetch(`./audio/voice/${slug}.mp3`)
+    .then((r) => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    // Callback form: older iPadOS Safari has no promise-returning decodeAudioData.
+    .then((buf) => new Promise((res, rej) => ac.decodeAudioData(buf, res, rej)));
+  p.catch(() => { if (clips.get(slug) === p) clips.delete(slug); }); // let a later tap retry
+  clips.set(slug, p);
+  if (clips.size > MAX_CLIPS) clips.delete(clips.keys().next().value);
+  return p;
 }
 
 /** Speak text aloud. Always available — the caller (the speaker button) is the

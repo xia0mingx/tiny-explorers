@@ -518,6 +518,11 @@ svg { display: block; overflow: visible; }
    so nothing waits on the animation (see dismissOverlay in motion.js). */
 .overlay.leaving { animation: fade-out .32s ease-in forwards; pointer-events: none; }
 @keyframes fade-out { to { opacity: 0; } }
+/* While an overlay is up, freeze the looping animations underneath it
+   (the floating target, a pulsing dot). The blur re-renders whenever what
+   is behind it changes, so a bob under the glass would cost a full-screen
+   backdrop blur every frame, which is what drops frames on older iPads. */
+body:has(> .overlay:not(.leaving)) #app * { animation-play-state: paused; }
 
 /* The grown-ups sheet rises from the bottom and sinks back the same way.
    The celebration grows out of the middle of the screen. */
