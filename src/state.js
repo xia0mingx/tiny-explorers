@@ -70,8 +70,17 @@ export function migrate(parsed) {
     out.current = p.id;
   }
   delete out.age; delete out.stars; delete out.levels;
+  // A player's mascot and colour are spliced into SVG markup (renderSprite),
+  // so anything stored that isn't one of ours is dropped back to a known
+  // value rather than trusted: a hand-edited or corrupt save must not be
+  // able to inject markup, or brick the app with an unknown sprite.
+  out.players = out.players.filter((p) => p && typeof p === 'object' && typeof p.id === 'string');
   for (const p of out.players) {
-    p.stars ||= {}; p.levels ||= {}; p.log ||= [];
+    if (!MASCOTS.includes(p.mascot)) p.mascot = MASCOTS[0];
+    if (!/^#[0-9a-f]{3,8}$/i.test(p.color)) p.color = MASCOT_COLORS[MASCOTS.indexOf(p.mascot)];
+    if (p.stars == null || typeof p.stars !== 'object') p.stars = {};
+    if (p.levels == null || typeof p.levels !== 'object') p.levels = {};
+    if (!Array.isArray(p.log)) p.log = [];
   }
   if (!out.players.some((p) => p.id === out.current)) out.current = out.players[0]?.id ?? null;
   return out;
