@@ -13,8 +13,8 @@
 
 import { VOICE_LINES } from './voice-lines.js';
 
-export const CACHE_NAME = 'tiny-explorers-v43';
-export const APP_VERSION = '1.31.2';
+export const CACHE_NAME = 'tiny-explorers-v44';
+export const APP_VERSION = '1.32.0';
 
 export const SHELL = [
   './',

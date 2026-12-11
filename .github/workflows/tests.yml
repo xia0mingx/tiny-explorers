@@ -17,6 +17,20 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      # sw.js is cache-first: installed iPads only pick up a change when
+      # CACHE_NAME in src/cache-manifest.js changes. Fail a PR that changes
+      # what the app serves without bumping it.
+      - name: Cache name bumped
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA"...HEAD -- index.html manifest.webmanifest sw.js styles src icons audio)
+          if [ -n "$changed" ] && ! git diff "$BASE_SHA"...HEAD -- src/cache-manifest.js | grep -q '^+export const CACHE_NAME'; then
+            echo "::error file=src/cache-manifest.js::These app files changed but CACHE_NAME did not, so installed devices would never get them:"
+            echo "$changed"
+            exit 1
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 22

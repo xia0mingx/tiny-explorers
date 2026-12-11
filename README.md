@@ -180,7 +180,7 @@ index.html
   src/ui.js               top bar, confetti, celebration, parent gate + settings
   src/offline.js          service worker registration + "is it cached?" status
   src/cache-manifest.js   the file list sw.js caches, shared with src/offline.js
-sw.js                     the service worker (stale-while-revalidate)
+sw.js                     the service worker (cache-first)
 ```
 
 A quiz game module is small and only does one thing: render a round into
@@ -349,16 +349,17 @@ no Pillow). PNGs are needed because iPadOS's "Add to Home Screen" reads
 - **Tracing is single-stroke only.** Multi-stroke glyphs like `A` or `t` need a
   pen lift, which the drag model has no way to express. Adding them means
   teaching the game about stroke sequences first.
-- **The service worker is stale-while-revalidate**: it serves from cache
-  instantly (the point of working offline) and refreshes each entry in the
-  background. A deployed update installs as a new worker (fetching every
-  file fresh, bypassing the HTTP cache) and takes over; `src/offline.js`
-  notices the takeover, and `main.js` reloads onto the new version the next
-  time the child is on the home screen with nothing open on top. The app
-  also checks for a new version each time it comes back to the foreground,
-  since a home-screen app can stay open for days. Bump `CACHE_NAME` in
-  `src/cache-manifest.js` with every shipped change — that byte change is
-  what makes browsers see a new worker.
+- **The service worker is cache-first**: anything in the cache is served
+  from it with no network request at all. A deployed update installs as a
+  new worker (fetching every file fresh into a new cache, bypassing the HTTP
+  cache) and takes over; `src/offline.js` notices the takeover, and
+  `main.js` reloads onto the new version the next time the child is on the
+  home screen with nothing open on top. The app also checks for a new
+  version each time it comes back to the foreground, since a home-screen
+  app can stay open for days. **Bump `CACHE_NAME` in `src/cache-manifest.js`
+  with every shipped change**: that byte change is what makes browsers see
+  a new worker, and without it installed iPads never get the change. The
+  Tests workflow fails a pull request that changes app files without it.
 - Speech voice quality varies a lot by platform — iPadOS is good, Windows
   Chrome is robotic. Judge the audio on the actual target device.
 - **`display: grid` silently breaks a percentage `height` on an `<svg>` child**
