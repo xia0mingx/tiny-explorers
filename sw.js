@@ -1,18 +1,21 @@
 /* Service worker — offline support for a home-screen install.
 
-   Strategy is stale-while-revalidate: serve from cache immediately when there
-   is a hit — so the app opens instantly with zero network, which is the whole
-   point on an iPad with no signal — and refresh that entry in the background
-   for next time. A cache miss falls through to the network and caches a
-   successful response for next time. If both cache and network fail on a
-   page navigation, fall back to index.html rather than the browser's own
-   offline error page.
+   Strategy is cache-first: a file that is in the cache is served from it
+   with no network request at all — so the app opens instantly with zero
+   network, which is the whole point on an iPad with no signal. A cache miss
+   falls through to the network and caches a successful response for next
+   time. If both cache and network fail on a page navigation, fall back to
+   index.html rather than the browser's own offline error page.
 
-   Trade-off worth knowing: a deployed update lands on the *second* launch
-   after it ships — the first launch still serves the old cached copy while
-   quietly refreshing it in the background — rather than immediately. That's
-   the right trade for an app whose main job is working with zero network,
-   over always being current.
+   Updates don't come from re-checking files; they come from the cache name.
+   Every release bumps CACHE_NAME in src/cache-manifest.js, which changes
+   that file's bytes, so the browser sees a new worker. The new worker
+   installs every file fresh into a new cache, takes over, and src/offline.js
+   reloads the app onto it at a safe moment. A version is only ever served
+   from its own cache, so an old and a new file can never mix — which the
+   earlier stale-while-revalidate strategy could do, by writing new files
+   into the old cache. The flip side: a change shipped WITHOUT a CACHE_NAME
+   bump never reaches installed iPads. tests.yml fails a PR that does that.
 
    Registered with { type: 'module' } (see src/offline.js) so the file list
    lives in one place — src/cache-manifest.js — shared with the rest of the
@@ -50,32 +53,21 @@ self.addEventListener('fetch', (e) => {
 
   e.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const hit = await cache.match(request);
-
-    // Always attempt the network so the cache stays fresh, but never let a
-    // slow or absent network hold up a cache hit — that would defeat the
-    // point of caching on a flaky or offline connection.
-    const network = fetch(request).then((res) => {
-      if (res.ok && new URL(request.url).origin === self.location.origin) {
-        cache.put(request, res.clone());
-      }
-      return res;
-    }).catch(() => null);
-
-    // Keep revalidating even after responding from cache below — respondWith
-    // alone only keeps the worker alive until ITS promise resolves, which
-    // happens as soon as `hit` is returned; waitUntil extends the event so the
-    // background refresh isn't torn down mid-fetch.
-    e.waitUntil(network);
-
+    // A page opened with a query string (a shared link with ?ref=...) is
+    // still the same app shell.
+    const navigate = request.mode === 'navigate';
+    const hit = await cache.match(request, { ignoreSearch: navigate });
     if (hit) return hit;
 
-    const fromNetwork = await network;
-    if (fromNetwork) return fromNetwork;
-
-    // Both cache and network failed. For a page navigation, the app shell is
-    // a far better fallback than the browser's own offline error page.
-    if (request.mode === 'navigate') return cache.match('./index.html');
-    return Response.error();
+    try {
+      const res = await fetch(request);
+      if (res.ok) e.waitUntil(cache.put(request, res.clone()).catch(() => {}));
+      return res;
+    } catch {
+      // Both cache and network failed. For a page navigation, the app shell
+      // is a far better fallback than the browser's own offline error page.
+      if (navigate) return (await cache.match('./index.html')) || Response.error();
+      return Response.error();
+    }
   })());
 });
