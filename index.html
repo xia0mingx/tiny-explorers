@@ -1,4 +1,13 @@
 <meta charset="utf-8">
+
+<!-- Content Security Policy: everything comes from this site, except the one
+     image hit to GoatCounter (src/visits.js). Blocks any injected script or
+     third-party request. 'unsafe-inline' for styles only, because the SVG
+     artwork carries style="" attributes. frame-ancestors can't be set from a
+     meta tag; GitHub Pages doesn't let us send headers. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://tiny-explorer.goatcounter.com; media-src 'self' blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <title>Tiny Explorers</title>
 
 <!-- Tablet-first. maximum-scale + user-scalable=no stop iPadOS double-tap zoom and

@@ -65,3 +65,22 @@ test('migrate survives garbage', () => {
   assert.deepEqual(state.migrate(null).players, []);
   assert.equal(state.migrate({ players: 'nope' }).players.length, 0);
 });
+
+test('a tampered save cannot inject markup through a player', () => {
+  const out = state.migrate({
+    players: [
+      { id: 'a', mascot: '"><img src=x onerror=alert(1)>', color: 'red"/><script>', stars: 5, log: 'x' },
+      { id: 'b', mascot: 'fox', color: '#ff9770' },
+      null, { mascot: 'cat' },
+    ],
+    current: 'b',
+  });
+  assert.equal(out.players.length, 2, 'entries without an id are dropped');
+  assert.equal(out.players[0].mascot, state.MASCOTS[0]);
+  assert.match(out.players[0].color, /^#[0-9a-f]{6}$/i);
+  assert.deepEqual(out.players[0].stars, {});
+  assert.deepEqual(out.players[0].log, []);
+  assert.equal(out.players[1].mascot, 'fox');
+  assert.equal(out.players[1].color, '#ff9770');
+  assert.equal(out.current, 'b');
+});
